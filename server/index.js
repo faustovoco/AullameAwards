@@ -57,6 +57,14 @@ try { if (fs.existsSync(CONTENT_FILE)) readContent(); } catch (e) { console.warn
 if (!fs.existsSync(VOTES_FILE)) {
   writeJSON(VOTES_FILE, { adminKey: process.env.ADMIN_KEY || "aullame2026", locked: true, voters: [], ballots: {} });
 }
+// Si se define ADMIN_KEY en el entorno, SIEMPRE manda (permite resetear la clave
+// desde EasyPanel aunque el votes.json del volumen ya tenga otra).
+if (process.env.ADMIN_KEY) {
+  try {
+    const v = readJSON(VOTES_FILE, {});
+    if (v.adminKey !== process.env.ADMIN_KEY) { v.adminKey = process.env.ADMIN_KEY; writeJSON(VOTES_FILE, v); }
+  } catch (e) { console.warn("sync ADMIN_KEY:", e.message); }
+}
 
 // --- app ---
 const app = express();
