@@ -357,13 +357,18 @@ app.post("/api/admin/key", requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-// calcula el conteo por categoría (de la edición en curso)
-function computeResults() {
+// "Neus", "Neus & Gino", "Neus, Gino & Bauti"
+const joinNames = (names) => names.length <= 1 ? (names[0] || "—") : names.slice(0, -1).join(", ") + " & " + names[names.length - 1];
+
+// calcula el conteo por categoría (de la edición en curso).
+// Empate en el primer puesto → ganan TODOS los empatados (idem segundo puesto).
+// ballotsOverride: para el modo prueba (votos simulados, no toca los reales).
+function computeResults(ballotsOverride) {
   const votes = readJSON(VOTES_FILE, {});
   const content = readContent();
   const ed = currentEdition(content) || { categorias: [] };
   const memberName = (id) => (content.members || []).find((m) => m.id === id)?.nombre || id;
-  const ballots = Object.values(votes.ballots || {});
+  const ballots = Object.values(ballotsOverride || votes.ballots || {});
   // los premios "dato" no se votan → no entran al conteo/ceremonia
   return (ed.categorias || []).filter((cat) => !cat.dato).map((cat) => {
     const counts = {};
@@ -372,22 +377,68 @@ function computeResults() {
       if (pick) counts[pick] = (counts[pick] || 0) + 1;
     }
     const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    const topN = ranked.length ? ranked[0][1] : 0;
+    const firsts = ranked.filter(([, n]) => n === topN).map(([id]) => id);
+    const rest = ranked.filter(([, n]) => n < topN);
+    const secondN = rest.length ? rest[0][1] : 0;
+    const seconds = rest.filter(([, n]) => n === secondN).map(([id]) => id);
+    // los ternados de la pantalla: los más votados, siempre incluyendo a todos los ganadores
+    const nominadosIds = ranked.map(([id]) => id).slice(0, Math.max(4, firsts.length));
     return {
       categoria: cat.nombre, emoji: cat.emoji, mayor: !!cat.mayor,
-      nominados: ranked.slice(0, 4).map(([id]) => memberName(id)),
-      primero: ranked[0] ? memberName(ranked[0][0]) : "—",
-      segundo: ranked[1] ? memberName(ranked[1][0]) : "—",
+      nominados: nominadosIds.map(memberName),
+      primero: joinNames(firsts.map(memberName)),
+      segundo: joinNames(seconds.map(memberName)),
+      empate: firsts.length > 1,
       // ids de integrantes (la presentación los busca por id, no por nombre)
-      nominadosIds: ranked.slice(0, 4).map(([id]) => id),
-      primeroId: ranked[0] ? ranked[0][0] : "",
-      segundoId: ranked[1] ? ranked[1][0] : "",
-      detalle: ranked.map(([id, n]) => ({ nombre: memberName(id), votos: n })),
+      nominadosIds, primeroIds: firsts, segundoIds: seconds,
+      detalle: ranked.map(([id, n]) => ({ nombre: memberName(id), votos: n, ganador: n === topN })),
     };
   });
 }
 
 // resultados completos (solo admin, siempre disponibles)
 app.get("/api/admin/results", requireAdmin, (req, res) => res.json(computeResults()));
+
+// ---------- MODO PRUEBA DE CEREMONIA ----------
+// Simula una votación al azar (cada integrante vota en cada categoría) y habilita
+// el botón ▶ en el sitio sin esperar la fecha ni tocar los votos reales.
+function demoBallots() {
+  const content = readContent();
+  const ed = currentEdition(content) || { categorias: [] };
+  const members = content.members || [];
+  const ballots = {};
+  for (const voter of members) {
+    const b = {};
+    for (const cat of ed.categorias || []) {
+      if (cat.dato) continue;
+      const ids = (cat.nominados && cat.nominados.length) ? cat.nominados : members.map((m) => m.id);
+      b[cat.id] = ids[Math.floor(Math.random() * ids.length)];
+    }
+    ballots["demo-" + voter.id] = b;
+  }
+  return ballots;
+}
+// estado público: el sitio lo consulta para mostrar el botón en modo prueba
+app.get("/api/ceremonia/estado", (req, res) => {
+  const votes = readJSON(VOTES_FILE, {});
+  res.json({ demo: !!(votes.demo && votes.demo.on) });
+});
+app.get("/api/admin/demo", requireAdmin, (req, res) => {
+  const votes = readJSON(VOTES_FILE, {});
+  const on = !!(votes.demo && votes.demo.on);
+  res.json({ demo: on, results: on ? computeResults(votes.demo.ballots) : [] });
+});
+// body: { on: true|false, regenerar?: true }
+app.post("/api/admin/demo", requireAdmin, (req, res) => {
+  const votes = readJSON(VOTES_FILE, {});
+  const on = !!(req.body && req.body.on);
+  const prev = votes.demo || {};
+  const ballots = on && (req.body.regenerar || !prev.ballots) ? demoBallots() : prev.ballots;
+  votes.demo = { on, ballots: on ? ballots : null };
+  writeJSON(VOTES_FILE, votes);
+  res.json({ ok: true, demo: on, results: on ? computeResults(ballots) : [] });
+});
 
 // ceremonia pública: solo si está DESBLOQUEADO (la noche del evento)
 app.get("/api/ceremony", (req, res) => {
@@ -400,20 +451,28 @@ app.get("/api/ceremony", (req, res) => {
 
 // PREMIOS: mismo formato que el array de la presentación (ceremonia.html).
 // { nombre, desc, nominados:[...], ganador, segundo, nota, mayor }
-// Solo disponible cuando el organizador desbloqueó (si no, la presentación usa su ejemplo).
+// Solo disponible cuando el organizador desbloqueó (si no, la presentación usa su ejemplo),
+// o en MODO PRUEBA (con los votos simulados).
+// Empate: ganador = "m1+m5" (el sitio arma ese integrante combinado) y cancionDe =
+// uno de los empatados al azar (suena su canción y se muestra su foto).
 app.get("/api/premios", (req, res) => {
   const votes = readJSON(VOTES_FILE, {});
-  if (votes.locked) return res.status(403).json({ error: "locked" });
+  const demo = votes.demo && votes.demo.on;
+  if (votes.locked && !demo) return res.status(403).json({ error: "locked" });
   const content = readContent();
   const ed = currentEdition(content) || { categorias: [] };
   const descByName = Object.fromEntries((ed.categorias || []).map((c) => [c.nombre, c.desc || ""]));
-  const premios = computeResults().map((r) => ({
+  const rnd = (ids) => ids[Math.floor(Math.random() * ids.length)] || "";
+  const premios = computeResults(demo ? votes.demo.ballots : undefined).map((r) => ({
     nombre: r.categoria,
     desc: descByName[r.categoria] || "",
     nominados: r.nominadosIds,
-    ganador: r.primeroId,
-    segundo: r.segundoId,
-    nota: "",
+    ganador: r.primeroIds.join("+"),
+    segundo: r.segundoIds.join("+"),
+    ganadores: r.primeroIds,
+    segundos: r.segundoIds,
+    cancionDe: rnd(r.primeroIds),
+    nota: r.empate ? "¡Empate! Se lo llevan todos." : "",
     ...(r.mayor ? { mayor: true } : {}),
   }));
   // Orden del panel, pero el premio mayor SIEMPRE cierra la ceremonia:

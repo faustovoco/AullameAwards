@@ -233,6 +233,10 @@ a { color: inherit; text-decoration: none; }
   animation: pulse 2.2s ease-in-out infinite;
 }
 .play-btn span { margin-right: 8px; }
+.countdown__ready p.demo-note {
+  margin: 16px 0 0; font-family: var(--sans); font-size: 12px; letter-spacing: 1px;
+  color: var(--teal);
+}
 @keyframes pulse { 0%,100%{box-shadow:0 0 30px rgba(233,200,116,.35)} 50%{box-shadow:0 0 55px rgba(233,200,116,.6)} }
 
 /* ===== SECTIONS ===== */

@@ -174,6 +174,22 @@ function tabGeneral(main) {
       const [url] = await uploadFiles(files); m.foto = url; renderApp();
     });
     card.querySelector("[data-delmember]").onclick = () => { c.members = c.members.filter((x) => x !== m); renderApp(); };
+    // canción del integrante (se guarda al toque, así no se pierde la subida)
+    card.querySelector("[data-upsong]").onclick = () => pickFiles(false, async (files) => {
+      toast("⏳ Subiendo canción…");
+      const [url] = await uploadFiles(files);
+      m.cancion = url; m.cancionNombre = files[0].name;
+      if (m.cancionInicio == null) m.cancionInicio = 0;
+      toast((await saveContent()).ok ? "✅ Canción guardada" : "❌ Error al guardar");
+      renderApp();
+    }, "audio/*");
+    const sp = card.querySelector("[data-songplay]");
+    if (sp) sp.onclick = () => playSongPreview(m.cancion, m.cancionInicio);
+    const sd = card.querySelector("[data-songdel]");
+    if (sd) sd.onclick = async () => {
+      m.cancion = ""; m.cancionNombre = ""; m.cancionInicio = 0;
+      await saveContent(); renderApp();
+    };
   });
   main.querySelector("[data-add='member']").onclick = () => { c.members.push({ id: uid("m"), nombre: "Nuevo", apodo: "", foto: "", desc: "" }); renderApp(); };
   document.getElementById("save").onclick = async () => toast((await saveContent()).ok ? "✅ Guardado" : "❌ Error");
@@ -305,12 +321,41 @@ const memberRow = (m) => `
       <input data-f="nombre" placeholder="Nombre" value="${H(m.nombre)}" />
       <input data-f="apodo" placeholder="Apodo" value="${H(m.apodo)}" />
       <textarea data-f="desc" placeholder="Descripción">${H(m.desc)}</textarea>
+      <div class="adm-song ${m.cancion ? "has" : ""}">
+        <span class="adm-song__name" title="${H(m.cancionNombre || "")}">🎵 ${m.cancion ? H(m.cancionNombre || "Canción cargada") : "Sin canción (suena al ganar un premio)"}</span>
+        ${m.cancion ? `
+          <label class="adm-song__start">Empieza en <input data-f="cancionInicio" type="number" min="0" step="1" value="${H(m.cancionInicio || 0)}" /> seg</label>
+          <button class="adm-up" data-songplay>▶ Probar 10s</button>
+          <button class="adm-del" data-songdel title="Quitar canción">✕</button>` : ""}
+      </div>
     </div>
     <div class="adm-card__actions">
       <button class="adm-up" data-upmember>Foto</button>
+      <button class="adm-up" data-upsong>Canción</button>
       <button class="adm-del" data-delmember>✕</button>
     </div>
   </div>`;
+
+// reproduce un tramo de SONG_SECS segundos con fade in/out (mismo efecto que en la ceremonia)
+const SONG_SECS = 10;
+let previewAudio = null;
+function playSongPreview(src, start) {
+  if (previewAudio) { previewAudio.pause(); previewAudio = null; }
+  const a = new Audio(src);
+  previewAudio = a;
+  a.volume = 0;
+  a.addEventListener("loadedmetadata", () => {
+    a.currentTime = Math.min(Number(start) || 0, Math.max(0, a.duration - 1));
+    a.play().catch(() => toast("❌ No se pudo reproducir"));
+    const t0 = performance.now();
+    (function fade() {
+      if (previewAudio !== a) return;
+      const t = (performance.now() - t0) / 1000;
+      a.volume = Math.max(0, Math.min(1, t / 0.8, (SONG_SECS - t) / 1.5));
+      if (t < SONG_SECS) requestAnimationFrame(fade); else { a.pause(); previewAudio = null; }
+    })();
+  });
+}
 
 const catRow = (c) => `
   <div class="adm-catrow ${c.dato ? "is-dato" : ""}" data-cid="${c.id}">
@@ -450,8 +495,27 @@ const ternaRow = (cat, members) => `
 async function tabResultados(main) {
   state.voteState = await (await api("/api/admin/state")).json();
   state.results = await (await api("/api/admin/results")).json();
+  const demo = await (await api("/api/admin/demo")).json();
   const locked = state.voteState.locked;
   main.innerHTML = `
+    <section class="adm-sec">
+      <h2>🧪 Modo prueba de la ceremonia</h2>
+      <div class="adm-lock ${demo.demo ? "unlocked" : "locked"}">
+        <div>
+          <b>${demo.demo ? "🧪 Modo prueba ACTIVO" : "Modo prueba apagado"}</b>
+          <p class="adm-muted">${demo.demo
+            ? "El botón ▶ Comenzar la ceremonia ya está visible en el sitio (para todos), con una votación SIMULADA al azar. Los votos reales no se tocan. Apagalo cuando termines de probar."
+            : "Simula una votación al azar y muestra el botón ▶ en el sitio ya mismo, sin esperar la fecha ni tocar los votos reales."}</p>
+        </div>
+        <div class="adm-demo-btns">
+          ${demo.demo
+            ? `<button class="adm-up" id="demo-regen">🎲 Nuevos resultados</button><button class="adm-del" id="demo-off">Apagar</button>`
+            : `<button class="adm-save" id="demo-on">Activar modo prueba</button>`}
+        </div>
+      </div>
+      ${demo.demo ? `<div class="adm-demo-res">${demo.results.map((r) => `
+        <div class="adm-demo-row"><span>${r.emoji} ${H(r.categoria)} ${r.mayor ? "⭐" : ""}</span><b>${H(r.primero)}${r.empate ? ` <em class="adm-tie">empate</em>` : ""}</b></div>`).join("")}</div>` : ""}
+    </section>
     <section class="adm-sec">
       <h2>Estado de la ceremonia</h2>
       <div class="adm-lock ${locked ? "locked" : "unlocked"}">
@@ -471,9 +535,9 @@ async function tabResultados(main) {
         <div class="adm-result">
           <div class="adm-result__cat">${r.emoji} ${H(r.categoria)} ${r.mayor ? "⭐" : ""}</div>
           <div class="adm-result__bars">
-            ${r.detalle.length ? r.detalle.map((d, i) => `
+            ${r.detalle.length ? r.detalle.map((d) => `
               <div class="adm-bar">
-                <span class="adm-bar__pos">${i === 0 ? "🥇" : i === 1 ? "🥈" : "•"}</span>
+                <span class="adm-bar__pos">${d.ganador ? "🥇" : r.segundoIds.length && d.votos === (r.detalle.find((x) => !x.ganador) || {}).votos ? "🥈" : "•"}</span>
                 <span class="adm-bar__name">${H(d.nombre)}</span>
                 <span class="adm-bar__fill" style="width:${Math.min(100, d.votos * 22)}px"></span>
                 <span class="adm-bar__n">${d.votos}</span>
@@ -481,6 +545,17 @@ async function tabResultados(main) {
           </div>
         </div>`).join("")}
     </section>`;
+
+  const setDemo = async (body, msg) => {
+    const r = await api("/api/admin/demo", { method: "POST", body: JSON.stringify(body) });
+    toast(r.ok ? msg : "❌ Error"); renderApp();
+  };
+  const don = document.getElementById("demo-on");
+  if (don) don.onclick = () => setDemo({ on: true, regenerar: true }, "🧪 Modo prueba activado");
+  const dre = document.getElementById("demo-regen");
+  if (dre) dre.onclick = () => setDemo({ on: true, regenerar: true }, "🎲 Nuevos resultados simulados");
+  const doff = document.getElementById("demo-off");
+  if (doff) doff.onclick = () => setDemo({ on: false }, "Modo prueba apagado");
 
   document.getElementById("togglelock").onclick = async () => {
     if (locked && !confirm("¿Seguro? Esto revela los ganadores reales en la ceremonia del sitio.")) return;
@@ -517,6 +592,7 @@ function pickFiles(multiple, cb, accept = "image/*") {
   const input = document.createElement("input");
   input.type = "file"; input.accept = accept; input.multiple = multiple;
   input.onchange = () => { if (input.files.length) cb(input.files).catch((e) => toast("❌ " + e.message)); };
+  if (accept.startsWith("audio")) input.accept = "audio/*,.mp3,.m4a,.wav,.ogg,.aac";
   input.click();
 }
 function toLocalInput(iso) {

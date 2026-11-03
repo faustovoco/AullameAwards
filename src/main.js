@@ -29,11 +29,16 @@ const grid = document.getElementById("countdown-grid");
 const ready = document.getElementById("countdown-ready");
 const pad = (n) => String(n).padStart(2, "0");
 
+function showReady() {
+  grid.hidden = true; ready.hidden = false;
+  document.getElementById("countdown-label").hidden = true;
+}
+
 function startCountdown(targetDate) {
   const target = new Date(targetDate).getTime();
   (function tick() {
     const diff = target - Date.now();
-    if (diff <= 0) { grid.hidden = true; ready.hidden = false; document.getElementById("countdown-label").hidden = true; return; }
+    if (diff <= 0) { showReady(); return; }
     const d = Math.floor(diff / 86400000);
     const h = Math.floor((diff % 86400000) / 3600000);
     const m = Math.floor((diff % 3600000) / 60000);
@@ -50,13 +55,28 @@ async function launchCeremonia() {
   try {
     const r = await fetch("/api/premios");
     if (!r.ok) throw new Error("locked");
-    sessionStorage.setItem("AULLAME_PREMIOS", JSON.stringify(await r.json()));
-    // integrantes reales por id (los premios vienen con ids): nombre, apodo y foto
+    const premios = await r.json();
+    sessionStorage.setItem("AULLAME_PREMIOS", JSON.stringify(premios));
+    // integrantes reales por id (los premios vienen con ids): nombre, apodo, foto y canción
     const content = await loadContent();
     const miembros = Object.fromEntries((content.members || []).map((m) => {
       const apodo = String(m.apodo || "").split(",")[0].trim();
-      return [m.id, { nombre: m.nombre, apodo: /^n\/?a$/i.test(apodo) ? "" : apodo, foto: m.foto || "" }];
+      return [m.id, {
+        nombre: m.nombre, apodo: /^n\/?a$/i.test(apodo) ? "" : apodo, foto: m.foto || "",
+        cancion: m.cancion || "", cancionInicio: Number(m.cancionInicio) || 0,
+      }];
     }));
+    // empates: ganador "m1+m5" → integrante combinado ("Neus & Gino"), con la
+    // foto y la canción del elegido al azar por el server (cancionDe)
+    const joinNames = (n) => n.length <= 1 ? (n[0] || "—") : n.slice(0, -1).join(", ") + " & " + n[n.length - 1];
+    for (const p of premios) {
+      for (const [key, elegido] of [[p.ganador, p.cancionDe], [p.segundo, null]]) {
+        if (!key || !key.includes("+") || miembros[key]) continue;
+        const ids = key.split("+");
+        const base = miembros[elegido] || miembros[ids[0]] || {};
+        miembros[key] = { ...base, nombre: joinNames(ids.map((id) => miembros[id]?.nombre || id)), apodo: "¡Empate!" };
+      }
+    }
     sessionStorage.setItem("AULLAME_MIEMBROS", JSON.stringify(miembros));
   } catch {
     // sin datos reales: la presentación usa su ejemplo interno (con sus propios integrantes)
@@ -102,6 +122,16 @@ document.getElementById("vote-btn").onclick = () => {
   document.getElementById("hero-date").textContent = fechaTexto(ed.ceremonyDate).toUpperCase();
   if (ed.edicion) document.getElementById("countdown-label").textContent = `La ${ed.edicion} aúlla en`;
   startCountdown(ed.ceremonyDate);
+
+  // modo prueba (se activa en el panel → Resultados): botón ▶ disponible ya,
+  // con resultados simulados
+  try {
+    const est = await (await fetch("/api/ceremonia/estado", { cache: "no-store" })).json();
+    if (est.demo) {
+      showReady();
+      document.getElementById("demo-note").hidden = false;
+    }
+  } catch {}
 
   // footer: edición + fecha en curso (lo que se configura desde admin), acorde al hero
   const [fDia, fMes, fAnio] = fechaTexto(ed.ceremonyDate).split(" ");
