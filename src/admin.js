@@ -436,10 +436,10 @@ function tabVotantes(main) {
     </section>
 
     <section class="adm-sec">
-      <h2>Ternas (nominados por categoría) · edición ${c.event.currentYear}</h2>
-      <p class="adm-muted">Definí quiénes están nominados en cada categoría, con una descripción e imagen. En la votación se elige entre estos.</p>
+      <h2>Categorías: descripción e imagen · edición ${c.event.currentYear}</h2>
+      <p class="adm-muted">No hay ternados: en cada categoría se vota entre todos los integrantes. Acá podés sumarle una descripción e imagen a cada una (se ven en la votación).</p>
       <div id="ternas">${(ed.categorias || []).map((cat) => ternaRow(cat, c.members)).join("")}</div>
-      <button class="adm-save" id="save-ternas">💾 Guardar ternas</button>
+      <button class="adm-save" id="save-ternas">💾 Guardar</button>
     </section>`;
 
   document.getElementById("gen").onclick = async () => {
@@ -456,20 +456,14 @@ function tabVotantes(main) {
   main.querySelectorAll("[data-tcid]").forEach((row) => {
     const cat = (ed.categorias || []).find((x) => x.id === row.dataset.tcid);
     if (!cat) return;
-    if (!Array.isArray(cat.nominados)) cat.nominados = [];
     row.querySelector("[data-tf='desc']").oninput = (e) => (cat.desc = e.target.value);
     row.querySelector("[data-terna-img]").onclick = () => pickFiles(false, async (files) => {
       const [url] = await uploadFiles(files); cat.imagen = url; await saveContent(); renderApp();
     });
     const di = row.querySelector("[data-terna-imgdel]");
     if (di) di.onclick = async () => { cat.imagen = ""; await saveContent(); renderApp(); };
-    row.querySelectorAll("[data-part]").forEach((chk) => (chk.onchange = () => {
-      const id = chk.dataset.part;
-      if (chk.checked) { if (!cat.nominados.includes(id)) cat.nominados.push(id); }
-      else cat.nominados = cat.nominados.filter((x) => x !== id);
-    }));
   });
-  document.getElementById("save-ternas").onclick = async () => toast((await saveContent()).ok ? "✅ Ternas guardadas" : "❌ Error");
+  document.getElementById("save-ternas").onclick = async () => toast((await saveContent()).ok ? "✅ Guardado" : "❌ Error");
 }
 
 const ternaRow = (cat, members) => `
@@ -483,10 +477,6 @@ const ternaRow = (cat, members) => `
       </div>
       <div class="adm-terna__body">
         <input data-tf="desc" placeholder="Descripción de la categoría" value="${H(cat.desc || "")}" />
-        <div class="adm-terna__parts">
-          ${(members || []).map((m) => `
-            <label class="adm-check2"><input type="checkbox" data-part="${m.id}" ${(cat.nominados || []).includes(m.id) ? "checked" : ""}/> ${H(m.nombre)}</label>`).join("")}
-        </div>
       </div>
     </div>
   </div>`;

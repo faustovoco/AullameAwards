@@ -53,6 +53,23 @@ setTimeout(function(){if(song!==a)return;a.play().catch(function(){});var t0=per
 a.volume=Math.max(0,Math.min(1,t/0.8,(SONG_SECS-t)/1.5));
 if(t<SONG_SECS)requestAnimationFrame(f);else{a.pause();song=null;songKey=null;}})();},1200);});
 }else if(p.t!=='segundo'&&p.t!=='final'){stopSong();}};
+function ids(arr,key){return(arr&&arr.length)?arr:(key?String(key).split('+').filter(Boolean):[]);}
+function joinN(n){return n.length<=1?(n[0]||''):n.slice(0,-1).join(', ')+' & '+n[n.length-1];}
+window.__aullameVals=function(premio,m){
+var G=premio?ids(premio.ganadores,premio.ganador):[],S=premio?ids(premio.segundos,premio.segundo):[],T=premio?ids(premio.terceros,premio.tercero):[];
+var big={1:470,2:380,3:310}[G.length]||250;
+var u=Math.min(330,Math.floor(1300/Math.max(1,G.length+0.72*S.length+0.58*T.length)));
+function fotos(list,size,podio,d0){return list.map(function(id,k){return{slotId:'foto-'+id,nombre:m(id).nombre,size:size+'px',podio:podio+'px',delay:(d0+k*0.15).toFixed(2)+'s'};});}
+return{
+ganadoresFotos:fotos(G,big,u,0.1),
+segundosFotos:fotos(S,0,Math.round(u*0.72),0.2),
+tercerosFotos:fotos(T,0,Math.round(u*0.58),0.3),
+haySegundo:S.length>0,hayTercero:T.length>0,
+terceroNombre:joinN(T.map(function(id){return m(id).nombre;})),
+podio1Titulo:G.length>1?'Ganadores · empate':'Ganador',
+podio2Titulo:S.length>1?'Segundo puesto · empate':'Segundo puesto',
+podio3Titulo:T.length>1?'Tercer puesto · empate':'Tercer puesto',
+ganadorFont:{1:'128px',2:'104px',3:'84px'}[G.length]||'70px'};};
 })();</script>`;
 // (intervalo y no MutationObserver: la presentación compilada reemplaza el
 //  documento entero al arrancar, y un observer quedaría en el documento viejo)
@@ -64,6 +81,68 @@ const PATCHES = [
   // en cada cambio de paso avisa al sitio (canción del ganador: suena 10 s al revelarlo)
   { find: "if (!p) return;", replace: "if (!p) return; window.__aullamePaso&&window.__aullamePaso(p, p.i!=null?PREMIOS[p.i]:null);" },
 ];
+
+// La plantilla y la lógica viven dentro de un string del bundle: comillas como \",
+// saltos de línea como \n y "</" como "<\u002F". enc() pasa texto normal a ese formato.
+const enc = (s) => s.split('"').join('\\"').split("\n").join("\\n").split("</").join("<\\u002F");
+
+// Cambios de estructura (texto normal; se codifican con enc):
+const TPL_PATCHES = [
+  // no hay ternados: placa → suspenso → ganador → podio (el mayor, además, cierra con su final)
+  { find: `pasos.push({ t: "placa", i }, { t: "nominados", i }, { t: "suspenso", i }, { t: "ganador", i });`,
+    replace: `pasos.push({ t: "placa", i }, { t: "suspenso", i }, { t: "ganador", i });` },
+  { find: `if (p.mayor) pasos.push({ t: "final", i });`,
+    replace: `if (p.mayor) pasos.push({ t: "segundo", i }, { t: "final", i });` },
+  // valores extra para las plantillas (fotos de todos los empatados, tercer puesto, títulos)
+  { find: `ganadorSlot: premio ? "foto-" + premio.ganador : "",`,
+    replace: `...(window.__aullameVals ? window.__aullameVals(premio, m) : {}), ganadorSlot: premio ? "foto-" + premio.ganador : "",` },
+  // pantalla del ganador: una foto por cada ganador (empate → todas)
+  { find: `        <div style="width: 470px; height: 470px; border: 1px solid #e8c874; padding: 14px; background: #0a1315; box-shadow: 0 0 90px rgba(233, 200, 116, .22); animation: aw-in .8s .1s both;">
+          <image-slot id="{{ ganadorSlot }}" shape="rect" placeholder="{{ ganadorNombre }}"></image-slot>
+        </div>`,
+    replace: `        <div style="display: flex; justify-content: center; gap: 36px;">
+          <sc-for list="{{ ganadoresFotos }}" as="g" hint-placeholder-count="1">
+            <div style="width: {{ g.size }}; height: {{ g.size }}; border: 1px solid #e8c874; padding: 14px; background: #0a1315; box-shadow: 0 0 90px rgba(233, 200, 116, .22); animation: aw-in .8s both; animation-delay: {{ g.delay }};">
+              <image-slot id="{{ g.slotId }}" shape="rect" placeholder="{{ g.nombre }}"></image-slot>
+            </div>
+          </sc-for>
+        </div>` },
+  { find: `font-size: 128px; line-height: 1; margin: 0; animation: aw-up .8s .25s both;`,
+    replace: `font-size: {{ ganadorFont }}; line-height: 1; margin: 0; text-align: center; max-width: 1700px; animation: aw-up .8s .25s both;` },
+];
+
+// Pantalla "segundo" → PODIO (1°, 2° y 3° con todas las fotos de los empatados).
+// Se reemplaza el bloque entero, desde su <sc-if> hasta el del palmarés.
+const PODIO_START = `<sc-if value="{{ esSegundo }}"`;
+const PODIO_END = `<sc-if value="{{ esRecuento }}"`;
+const podioCol = (titulo, color, lista, borde, sombra, nombre, fs, delay) => `
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 20px; animation: aw-up .7s ${delay} both;">
+            <div style="font-size: 24px; letter-spacing: .3em; text-transform: uppercase; color: ${color};">{{ ${titulo} }}</div>
+            <div style="display: flex; gap: 16px;">
+              <sc-for list="{{ ${lista} }}" as="f" hint-placeholder-count="1">
+                <div style="width: {{ f.podio }}; height: {{ f.podio }}; border: 1px solid ${borde}; padding: 10px; background: #0a1315;${sombra}">
+                  <image-slot id="{{ f.slotId }}" shape="rect" placeholder="{{ f.nombre }}"></image-slot>
+                </div>
+              </sc-for>
+            </div>
+            <div style="font-family: var(--font-heading); font-size: ${fs}; line-height: 1.05; text-align: center; max-width: 640px; color: ${color === "#e8c874" ? "#ece7db" : color};">{{ ${nombre} }}</div>
+          </div>`;
+const PODIO = `<sc-if value="{{ esSegundo }}" hint-placeholder-val="{{ true }}">
+      <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 56px;">
+        <div style="font-size: 26px; letter-spacing: .42em; text-transform: uppercase; color: #e8c874;">{{ premioNombre }}</div>
+        <div style="display: flex; align-items: flex-end; justify-content: center; gap: 80px;">${
+          podioCol("podio1Titulo", "#e8c874", "ganadoresFotos", "#e8c874", " box-shadow: 0 0 70px rgba(233, 200, 116, .18);", "ganadorNombre", "60px", "0s")}
+          <sc-if value="{{ haySegundo }}" hint-placeholder-val="{{ true }}">${
+          podioCol("podio2Titulo", "#8fa09e", "segundosFotos", "rgba(47, 208, 196, .35)", "", "segundoNombre", "44px", ".2s")}
+          </sc-if>
+          <sc-if value="{{ hayTercero }}" hint-placeholder-val="{{ true }}">${
+          podioCol("podio3Titulo", "#6f8583", "tercerosFotos", "rgba(143, 160, 158, .3)", "", "terceroNombre", "36px", ".35s")}
+          </sc-if>
+        </div>
+      </div>
+    </sc-if>
+
+    `;
 
 function main() {
   if (!fs.existsSync(INPUT)) {
@@ -81,9 +160,27 @@ function main() {
       process.exit(1);
     }
     if (count > 1) console.warn(`⚠️  "${find}" aparece ${count} veces; parcheo solo la primera.`);
-    html = html.replace(find, replace); // solo la primera ocurrencia
+    html = html.replace(find, () => replace); // solo la primera ocurrencia
     console.log(`   + aplicado: ${find}`);
   }
+
+  // 1b) Cambios de estructura en la plantilla/lógica (texto codificado del bundle)
+  for (const p of TPL_PATCHES) {
+    const find = enc(p.find), replace = enc(p.replace);
+    if (html.includes(replace)) { console.log(`   = ya aplicado: ${p.find.trim().slice(0, 60)}…`); continue; }
+    if (!html.includes(find)) {
+      console.error(`❌ No encontré en la plantilla:\n   ${p.find.trim().slice(0, 120)}\n   ¿Cambió el diseño exportado?`);
+      process.exit(1);
+    }
+    html = html.replace(find, () => replace);
+    console.log(`   + aplicado: ${p.find.trim().slice(0, 60)}…`);
+  }
+
+  // 1c) Pantalla de podio (reemplaza el bloque "segundo" completo)
+  const a = html.indexOf(enc(PODIO_START)), b = html.indexOf(enc(PODIO_END));
+  if (a < 0 || b < a) { console.error("❌ No encontré la pantalla de segundo puesto en la plantilla."); process.exit(1); }
+  if (html.slice(a, b) === enc(PODIO)) console.log("   = ya aplicado: podio");
+  else { html = html.slice(0, a) + enc(PODIO) + html.slice(b); console.log("   + aplicado: podio (1°, 2° y 3°)"); }
 
   // 2) Inyección del <head> (reemplaza una inyección anterior si la hay)
   const prev = html.indexOf(`<script>${MARK}`);

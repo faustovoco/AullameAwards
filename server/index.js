@@ -293,9 +293,8 @@ app.get("/api/ballot/:token", (req, res) => {
     voter: { name: voter.name },
     alreadyVoted: !!votes.ballots[voter.token],
     categories: (ed.categorias || []).map((c) => {
-      // terna: si tiene nominados, se vota entre ellos; si no, entre todos los integrantes
-      const ids = (c.nominados && c.nominados.length) ? c.nominados : members.map((m) => m.id);
-      const nominados = ids.map((id) => byId[id]).filter(Boolean).map((m) => ({ id: m.id, nombre: m.nombre, apodo: m.apodo, foto: m.foto }));
+      // no hay ternados: se vota entre todos los integrantes
+      const nominados = members.map((m) => ({ id: m.id, nombre: m.nombre, apodo: m.apodo, foto: m.foto }));
       return { id: c.id, nombre: c.nombre, emoji: c.emoji, desc: c.desc || "", imagen: c.imagen || "", dato: !!c.dato, mayor: !!c.mayor, nominados };
     }),
   });
@@ -382,6 +381,9 @@ function computeResults(ballotsOverride) {
     const rest = ranked.filter(([, n]) => n < topN);
     const secondN = rest.length ? rest[0][1] : 0;
     const seconds = rest.filter(([, n]) => n === secondN).map(([id]) => id);
+    const rest3 = rest.filter(([, n]) => n < secondN);
+    const thirdN = rest3.length ? rest3[0][1] : 0;
+    const thirds = rest3.filter(([, n]) => n === thirdN).map(([id]) => id);
     // los ternados de la pantalla: los más votados, siempre incluyendo a todos los ganadores
     const nominadosIds = ranked.map(([id]) => id).slice(0, Math.max(4, firsts.length));
     return {
@@ -389,9 +391,10 @@ function computeResults(ballotsOverride) {
       nominados: nominadosIds.map(memberName),
       primero: joinNames(firsts.map(memberName)),
       segundo: joinNames(seconds.map(memberName)),
+      tercero: joinNames(thirds.map(memberName)),
       empate: firsts.length > 1,
       // ids de integrantes (la presentación los busca por id, no por nombre)
-      nominadosIds, primeroIds: firsts, segundoIds: seconds,
+      nominadosIds, primeroIds: firsts, segundoIds: seconds, terceroIds: thirds,
       detalle: ranked.map(([id, n]) => ({ nombre: memberName(id), votos: n, ganador: n === topN })),
     };
   });
@@ -412,8 +415,7 @@ function demoBallots() {
     const b = {};
     for (const cat of ed.categorias || []) {
       if (cat.dato) continue;
-      const ids = (cat.nominados && cat.nominados.length) ? cat.nominados : members.map((m) => m.id);
-      b[cat.id] = ids[Math.floor(Math.random() * ids.length)];
+      b[cat.id] = members[Math.floor(Math.random() * members.length)].id;
     }
     ballots["demo-" + voter.id] = b;
   }
@@ -471,8 +473,10 @@ app.get("/api/premios", (req, res) => {
     segundo: r.segundoIds.join("+"),
     ganadores: r.primeroIds,
     segundos: r.segundoIds,
+    tercero: r.terceroIds.join("+"),
+    terceros: r.terceroIds,
     cancionDe: rnd(r.primeroIds),
-    nota: r.empate ? "¡Empate! Se lo llevan todos." : "",
+    nota: "",
     ...(r.mayor ? { mayor: true } : {}),
   }));
   // Orden del panel, pero el premio mayor SIEMPRE cierra la ceremonia:

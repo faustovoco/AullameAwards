@@ -70,7 +70,7 @@ async function launchCeremonia() {
     // foto y la canción del elegido al azar por el server (cancionDe)
     const joinNames = (n) => n.length <= 1 ? (n[0] || "—") : n.slice(0, -1).join(", ") + " & " + n[n.length - 1];
     for (const p of premios) {
-      for (const [key, elegido] of [[p.ganador, p.cancionDe], [p.segundo, null]]) {
+      for (const [key, elegido] of [[p.ganador, p.cancionDe], [p.segundo, null], [p.tercero, null]]) {
         if (!key || !key.includes("+") || miembros[key]) continue;
         const ids = key.split("+");
         const base = miembros[elegido] || miembros[ids[0]] || {};
