@@ -1,9 +1,13 @@
 // ============================================================
 //  Toma tu presentación exportada (Aullame Awards.html) y genera
-//  public/ceremonia.html con UN cambio quirúrgico: el array PREMIOS
-//  usa los datos reales de la votación si están disponibles, y si no,
-//  usa tus datos de ejemplo. Volvé a correr esto cada vez que
-//  re-exportes la presentación desde la herramienta de diseño.
+//  public/ceremonia.html con cambios quirúrgicos:
+//   - el array PREMIOS usa los datos reales de la votación si están
+//     disponibles (si no, usa tus datos de ejemplo);
+//   - MIEMBROS usa los integrantes reales del sitio (nombre y apodo);
+//   - cada <image-slot id="foto-ID"> recibe la foto real del integrante.
+//  Volvé a correr esto cada vez que re-exportes la presentación desde
+//  la herramienta de diseño. Es idempotente: también se puede correr
+//  sobre el ceremonia.html ya generado para actualizarle los parches.
 //
 //  Uso:  node scripts/build_ceremonia.mjs ["ruta/al/export.html"]
 //  Default: ../Aullame Awards.html (el que está en el Escritorio)
@@ -18,13 +22,28 @@ const INPUT = process.argv[2] || path.join(ROOT, "..", "Aullame Awards.html");
 const OUTPUT = path.join(ROOT, "public", "ceremonia.html");
 
 // Script que se inyecta en el <head>: pasa los datos reales (guardados en
-// sessionStorage por el botón ▶) a una variable global que la presentación lee.
-const INJECT = `<script>/* Aullame: datos reales inyectados por el sitio */try{var __d=sessionStorage.getItem('AULLAME_PREMIOS');if(__d){window.AULLAME_PREMIOS=JSON.parse(__d);}}catch(e){}</script>`;
+// sessionStorage por el botón ▶) a variables globales que la presentación lee,
+// y completa las fotos de los integrantes en los <image-slot>.
+const MARK = "/* Aullame: datos reales inyectados por el sitio */";
+const INJECT = `<script>${MARK}(function(){try{
+var p=sessionStorage.getItem('AULLAME_PREMIOS'),m=sessionStorage.getItem('AULLAME_MIEMBROS');
+if(p){window.AULLAME_PREMIOS=JSON.parse(p);}
+if(p&&m){window.AULLAME_MIEMBROS=JSON.parse(m);}
+}catch(e){}
+function fill(){var M=window.AULLAME_MIEMBROS;if(!M)return;
+document.querySelectorAll('image-slot[id^="foto-"]').forEach(function(el){
+var x=M[el.id.slice(5)],src=(x&&x.foto)||'';
+if(src){if(el.getAttribute('src')!==src)el.setAttribute('src',src);}
+else if(el.hasAttribute('src'))el.removeAttribute('src');});}
+setInterval(fill,250);})();</script>`;
+// (intervalo y no MutationObserver: la presentación compilada reemplaza el
+//  documento entero al arrancar, y un observer quedaría en el documento viejo)
 
-// Hace que "const PREMIOS = [" lea primero la data real (top o self) y si no,
-// use el array de ejemplo original.
-const FIND = "const PREMIOS = [";
-const REPLACE = "const PREMIOS = (window.AULLAME_PREMIOS||(window.top&&window.top.AULLAME_PREMIOS))||[";
+// Reemplazos de datos: primero la data real (top o self), si no, el ejemplo original.
+const PATCHES = [
+  { find: "const PREMIOS = [", replace: "const PREMIOS = (window.AULLAME_PREMIOS||(window.top&&window.top.AULLAME_PREMIOS))||[" },
+  { find: "const MIEMBROS = {", replace: "const MIEMBROS = (window.AULLAME_MIEMBROS||(window.top&&window.top.AULLAME_MIEMBROS))||{" },
+];
 
 function main() {
   if (!fs.existsSync(INPUT)) {
@@ -32,23 +51,30 @@ function main() {
     process.exit(1);
   }
   let html = fs.readFileSync(INPUT, "utf8");
-  const bytes0 = Buffer.byteLength(html);
 
-  // 1) Patch del array de datos
-  const count = html.split(FIND).length - 1;
-  if (count === 0) {
-    console.error(`❌ No encontré "${FIND}" en el export.\n   ¿Cambió el nombre de la variable en la presentación? Debería llamarse PREMIOS.`);
-    process.exit(1);
+  // 1) Patches de datos (si ya estaban aplicados, se dejan como están)
+  for (const { find, replace } of PATCHES) {
+    if (html.includes(replace)) { console.log(`   = ya aplicado: ${find}`); continue; }
+    const count = html.split(find).length - 1;
+    if (count === 0) {
+      console.error(`❌ No encontré "${find}" en el export.\n   ¿Cambió el nombre de la variable en la presentación?`);
+      process.exit(1);
+    }
+    if (count > 1) console.warn(`⚠️  "${find}" aparece ${count} veces; parcheo solo la primera.`);
+    html = html.replace(find, replace); // solo la primera ocurrencia
+    console.log(`   + aplicado: ${find}`);
   }
-  if (count > 1) console.warn(`⚠️  "${FIND}" aparece ${count} veces; parcheo solo la primera.`);
-  html = html.replace(FIND, REPLACE); // solo la primera ocurrencia
 
-  // 2) Inyección del <head>
-  if (html.includes("AULLAME_PREMIOS") === false) {
-    // (por si acaso: solo si el replace no dejó la marca)
+  // 2) Inyección del <head> (reemplaza una inyección anterior si la hay)
+  const prev = html.indexOf(`<script>${MARK}`);
+  if (prev >= 0) {
+    const end = html.indexOf("</script>", prev) + "</script>".length;
+    html = html.slice(0, prev) + INJECT + html.slice(end);
+  } else if (/<head[^>]*>/i.test(html)) {
+    html = html.replace(/<head[^>]*>/i, (m) => m + "\n" + INJECT);
+  } else {
+    html = INJECT + html;
   }
-  if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, (m) => m + "\n" + INJECT);
-  else html = INJECT + html;
 
   fs.mkdirSync(path.dirname(OUTPUT), { recursive: true });
   fs.writeFileSync(OUTPUT, html);
@@ -56,7 +82,6 @@ function main() {
   console.log("✅ Ceremonia generada:");
   console.log("   entrada:", INPUT);
   console.log("   salida :", OUTPUT, `(${(Buffer.byteLength(html) / 1e6).toFixed(2)} MB)`);
-  console.log(`   patch PREMIOS: ${count} encontrado(s), 1 aplicado`);
   console.log("   → El botón ▶ del sitio ya la lanza con los datos de la votación.");
 }
 main();

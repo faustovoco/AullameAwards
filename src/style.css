@@ -102,6 +102,12 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 720px) {
   .nav__links a:not(.nav__btn) { display: none; }
 }
+/* celular: que entren los 3 botones (Galería, Edición, HOST) */
+@media (max-width: 520px) {
+  .nav__name { display: none; }
+  .nav__links { gap: 6px; }
+  .nav__btn { padding: 7px 10px; font-size: 11px; letter-spacing: 1px; }
+}
 
 /* ===== HERO ===== */
 .hero {

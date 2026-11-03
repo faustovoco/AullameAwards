@@ -377,6 +377,10 @@ function computeResults() {
       nominados: ranked.slice(0, 4).map(([id]) => memberName(id)),
       primero: ranked[0] ? memberName(ranked[0][0]) : "—",
       segundo: ranked[1] ? memberName(ranked[1][0]) : "—",
+      // ids de integrantes (la presentación los busca por id, no por nombre)
+      nominadosIds: ranked.slice(0, 4).map(([id]) => id),
+      primeroId: ranked[0] ? ranked[0][0] : "",
+      segundoId: ranked[1] ? ranked[1][0] : "",
       detalle: ranked.map(([id, n]) => ({ nombre: memberName(id), votos: n })),
     };
   });
@@ -406,13 +410,16 @@ app.get("/api/premios", (req, res) => {
   const premios = computeResults().map((r) => ({
     nombre: r.categoria,
     desc: descByName[r.categoria] || "",
-    nominados: r.nominados,
-    ganador: r.primero,
-    segundo: r.segundo,
+    nominados: r.nominadosIds,
+    ganador: r.primeroId,
+    segundo: r.segundoId,
     nota: "",
     ...(r.mayor ? { mayor: true } : {}),
   }));
-  res.json(premios); // en el orden que definiste en el panel
+  // Orden del panel, pero el premio mayor SIEMPRE cierra la ceremonia:
+  // la presentación arma el palmarés en el anteúltimo y el final en el último.
+  premios.sort((a, b) => (a.mayor ? 1 : 0) - (b.mayor ? 1 : 0));
+  res.json(premios);
 });
 
 // --- Servir el sitio compilado (solo en modo producción: node server --serve) ---

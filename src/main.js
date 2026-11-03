@@ -33,7 +33,7 @@ function startCountdown(targetDate) {
   const target = new Date(targetDate).getTime();
   (function tick() {
     const diff = target - Date.now();
-    if (diff <= 0) { grid.hidden = true; ready.hidden = false; return; }
+    if (diff <= 0) { grid.hidden = true; ready.hidden = false; document.getElementById("countdown-label").hidden = true; return; }
     const d = Math.floor(diff / 86400000);
     const h = Math.floor((diff % 86400000) / 3600000);
     const m = Math.floor((diff % 3600000) / 60000);
@@ -49,9 +49,20 @@ function startCountdown(targetDate) {
 async function launchCeremonia() {
   try {
     const r = await fetch("/api/premios");
-    if (r.ok) sessionStorage.setItem("AULLAME_PREMIOS", JSON.stringify(await r.json()));
-    else sessionStorage.removeItem("AULLAME_PREMIOS");
-  } catch { sessionStorage.removeItem("AULLAME_PREMIOS"); }
+    if (!r.ok) throw new Error("locked");
+    sessionStorage.setItem("AULLAME_PREMIOS", JSON.stringify(await r.json()));
+    // integrantes reales por id (los premios vienen con ids): nombre, apodo y foto
+    const content = await loadContent();
+    const miembros = Object.fromEntries((content.members || []).map((m) => {
+      const apodo = String(m.apodo || "").split(",")[0].trim();
+      return [m.id, { nombre: m.nombre, apodo: /^n\/?a$/i.test(apodo) ? "" : apodo, foto: m.foto || "" }];
+    }));
+    sessionStorage.setItem("AULLAME_MIEMBROS", JSON.stringify(miembros));
+  } catch {
+    // sin datos reales: la presentación usa su ejemplo interno (con sus propios integrantes)
+    sessionStorage.removeItem("AULLAME_PREMIOS");
+    sessionStorage.removeItem("AULLAME_MIEMBROS");
+  }
   // Si aún no generaste la presentación (public/ceremonia.html), cae al modo interno.
   try {
     const head = await fetch("/ceremonia.html", { method: "HEAD" });
@@ -89,6 +100,7 @@ document.getElementById("vote-btn").onclick = () => {
 
   // fecha + countdown
   document.getElementById("hero-date").textContent = fechaTexto(ed.ceremonyDate).toUpperCase();
+  if (ed.edicion) document.getElementById("countdown-label").textContent = `La ${ed.edicion} aúlla en`;
   startCountdown(ed.ceremonyDate);
 
   // footer: edición + fecha en curso (lo que se configura desde admin), acorde al hero
