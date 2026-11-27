@@ -69,7 +69,8 @@ terceroNombre:joinN(T.map(function(id){return m(id).nombre;})),
 podio1Titulo:G.length>1?'Ganadores · empate':'Ganador',
 podio2Titulo:S.length>1?'Segundo puesto · empate':'Segundo puesto',
 podio3Titulo:T.length>1?'Tercer puesto · empate':'Tercer puesto',
-ganadorFont:{1:'128px',2:'104px',3:'84px'}[G.length]||'70px'};};
+ganadorFont:{1:'128px',2:'104px',3:'84px'}[G.length]||'70px',
+palmaresFilas:Math.max(1,Math.ceil(((window.AULLAME_PREMIOS||[]).filter(function(x){return !x.mayor;}).length||7)/2))};};
 })();</script>`;
 // (intervalo y no MutationObserver: la presentación compilada reemplaza el
 //  documento entero al arrancar, y un observer quedaría en el documento viejo)
@@ -144,6 +145,29 @@ const PODIO = `<sc-if value="{{ esSegundo }}" hint-placeholder-val="{{ true }}">
 
     `;
 
+// Palmarés en DOS columnas compactas (con 15+ premios la lista original no entra en pantalla).
+const RECUENTO_START = `<sc-if value="{{ esRecuento }}"`;
+const RECUENTO_END = `<sc-if value="{{ esFinal }}"`;
+const RECUENTO = `<sc-if value="{{ esRecuento }}" hint-placeholder-val="{{ true }}">
+      <div style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 34px; padding: 0 150px;">
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="font-size: 22px; letter-spacing: .42em; text-transform: uppercase; color: #2fd0c4;">Palmarés 2026</div>
+          <h3 style="font-family: var(--font-heading); font-weight: 400; font-size: 72px; line-height: 1; margin: 0;">Los ganadores de la noche</h3>
+        </div>
+        <div style="display: grid; grid-auto-flow: column; grid-template-rows: repeat({{ palmaresFilas }}, auto); grid-template-columns: 1fr 1fr; column-gap: 90px;">
+          <sc-for list="{{ palmares }}" as="p" hint-placeholder-count="7">
+            <div style="display: flex; align-items: baseline; gap: 22px; padding: 13px 0; border-bottom: 1px solid rgba(233, 200, 116, .18); animation: aw-up .6s both; animation-delay: {{ p.delay }};">
+              <div style="font-family: var(--font-heading); font-size: 24px; color: #2fd0c4; width: 44px; flex: none; font-feature-settings: 'tnum';">{{ p.num }}</div>
+              <div style="font-size: 26px; color: #8fa09e; flex: none;">{{ p.categoria }}</div>
+              <div style="font-family: var(--font-heading); font-size: 32px; flex: 1; text-align: right; line-height: 1.15;">{{ p.ganador }}</div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    `;
+
 function main() {
   if (!fs.existsSync(INPUT)) {
     console.error(`❌ No encuentro el export en:\n   ${INPUT}\n   Pasá la ruta como argumento: node scripts/build_ceremonia.mjs "C:/ruta/al/export.html"`);
@@ -181,6 +205,12 @@ function main() {
   if (a < 0 || b < a) { console.error("❌ No encontré la pantalla de segundo puesto en la plantilla."); process.exit(1); }
   if (html.slice(a, b) === enc(PODIO)) console.log("   = ya aplicado: podio");
   else { html = html.slice(0, a) + enc(PODIO) + html.slice(b); console.log("   + aplicado: podio (1°, 2° y 3°)"); }
+
+  // 1d) Palmarés en dos columnas
+  const ra = html.indexOf(enc(RECUENTO_START)), rb = html.indexOf(enc(RECUENTO_END));
+  if (ra < 0 || rb < ra) { console.error("❌ No encontré la pantalla del palmarés en la plantilla."); process.exit(1); }
+  if (html.slice(ra, rb) === enc(RECUENTO)) console.log("   = ya aplicado: palmarés");
+  else { html = html.slice(0, ra) + enc(RECUENTO) + html.slice(rb); console.log("   + aplicado: palmarés en dos columnas"); }
 
   // 2) Inyección del <head> (reemplaza una inyección anterior si la hay)
   const prev = html.indexOf(`<script>${MARK}`);
