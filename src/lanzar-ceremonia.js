@@ -1,0 +1,48 @@
+// Lanza la ceremonia de premios (public/ceremonia.html) con los datos de esa noche.
+// La usan el botón ▶ del inicio y el final de la presentación (recap del año).
+import { loadContent } from "./content.js";
+
+// Guarda en sessionStorage los premios reales (si están desbloqueados o en modo prueba)
+// y los integrantes por id; si no hay datos reales, la ceremonia usa su ejemplo interno.
+export async function prepararDatosCeremonia() {
+  try {
+    const r = await fetch("/api/premios");
+    if (!r.ok) throw new Error("locked");
+    const premios = await r.json();
+    sessionStorage.setItem("AULLAME_PREMIOS", JSON.stringify(premios));
+    // integrantes reales por id (los premios vienen con ids): nombre, apodo, foto y canción
+    const content = await loadContent();
+    const miembros = Object.fromEntries((content.members || []).map((m) => {
+      const apodo = String(m.apodo || "").split(",")[0].trim();
+      return [m.id, {
+        nombre: m.nombre, apodo: /^n\/?a$/i.test(apodo) ? "" : apodo, foto: m.foto || "",
+        cancion: m.cancion || "", cancionInicio: Number(m.cancionInicio) || 0,
+      }];
+    }));
+    // empates: ganador "m1+m5" → integrante combinado ("Neus & Gino"), con la
+    // foto y la canción del elegido al azar por el server (cancionDe)
+    const joinNames = (n) => n.length <= 1 ? (n[0] || "—") : n.slice(0, -1).join(", ") + " & " + n[n.length - 1];
+    for (const p of premios) {
+      for (const [key, elegido] of [[p.ganador, p.cancionDe], [p.segundo, null], [p.tercero, null]]) {
+        if (!key || !key.includes("+") || miembros[key]) continue;
+        const ids = key.split("+");
+        const base = miembros[elegido] || miembros[ids[0]] || {};
+        miembros[key] = { ...base, nombre: joinNames(ids.map((id) => miembros[id]?.nombre || id)), apodo: "¡Empate!" };
+      }
+    }
+    sessionStorage.setItem("AULLAME_MIEMBROS", JSON.stringify(miembros));
+  } catch {
+    sessionStorage.removeItem("AULLAME_PREMIOS");
+    sessionStorage.removeItem("AULLAME_MIEMBROS");
+  }
+}
+
+// Prepara los datos y abre public/ceremonia.html; si no existe, llama a `fallback`.
+export async function lanzarCeremonia(fallback) {
+  await prepararDatosCeremonia();
+  try {
+    const head = await fetch("/ceremonia.html", { method: "HEAD" });
+    if (head.ok) { window.location.href = "/ceremonia.html"; return; }
+  } catch {}
+  if (fallback) fallback();
+}

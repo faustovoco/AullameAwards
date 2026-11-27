@@ -3,6 +3,7 @@ import { initTrophy } from "./trophy.js";
 import { startCeremony } from "./ceremony.js";
 import { renderTimelineMosaic } from "./mosaic.js";
 import { loadContent, fechaTexto } from "./content.js";
+import { lanzarCeremonia } from "./lanzar-ceremonia.js";
 import { currentEdition, editionYears, editionTimeline } from "./migrate.js";
 
 // ---------- Trofeo 3D ----------
@@ -51,46 +52,8 @@ function startCountdown(targetDate) {
 
 // ▶ Ceremonia: lanza la presentación (public/ceremonia.html) con los datos
 // reales de la votación si están desbloqueados; si no, usa su ejemplo.
-async function launchCeremonia() {
-  try {
-    const r = await fetch("/api/premios");
-    if (!r.ok) throw new Error("locked");
-    const premios = await r.json();
-    sessionStorage.setItem("AULLAME_PREMIOS", JSON.stringify(premios));
-    // integrantes reales por id (los premios vienen con ids): nombre, apodo, foto y canción
-    const content = await loadContent();
-    const miembros = Object.fromEntries((content.members || []).map((m) => {
-      const apodo = String(m.apodo || "").split(",")[0].trim();
-      return [m.id, {
-        nombre: m.nombre, apodo: /^n\/?a$/i.test(apodo) ? "" : apodo, foto: m.foto || "",
-        cancion: m.cancion || "", cancionInicio: Number(m.cancionInicio) || 0,
-      }];
-    }));
-    // empates: ganador "m1+m5" → integrante combinado ("Neus & Gino"), con la
-    // foto y la canción del elegido al azar por el server (cancionDe)
-    const joinNames = (n) => n.length <= 1 ? (n[0] || "—") : n.slice(0, -1).join(", ") + " & " + n[n.length - 1];
-    for (const p of premios) {
-      for (const [key, elegido] of [[p.ganador, p.cancionDe], [p.segundo, null], [p.tercero, null]]) {
-        if (!key || !key.includes("+") || miembros[key]) continue;
-        const ids = key.split("+");
-        const base = miembros[elegido] || miembros[ids[0]] || {};
-        miembros[key] = { ...base, nombre: joinNames(ids.map((id) => miembros[id]?.nombre || id)), apodo: "¡Empate!" };
-      }
-    }
-    sessionStorage.setItem("AULLAME_MIEMBROS", JSON.stringify(miembros));
-  } catch {
-    // sin datos reales: la presentación usa su ejemplo interno (con sus propios integrantes)
-    sessionStorage.removeItem("AULLAME_PREMIOS");
-    sessionStorage.removeItem("AULLAME_MIEMBROS");
-  }
-  // Si aún no generaste la presentación (public/ceremonia.html), cae al modo interno.
-  try {
-    const head = await fetch("/ceremonia.html", { method: "HEAD" });
-    if (head.ok) { window.location.href = "/ceremonia.html"; return; }
-  } catch {}
-  startCeremony(document.getElementById("ceremony"));
-}
-document.getElementById("play-btn").onclick = launchCeremonia;
+document.getElementById("play-btn").onclick = () =>
+  lanzarCeremonia(() => startCeremony(document.getElementById("ceremony")));
 
 // ---------- Reveal on scroll ----------
 const io = new IntersectionObserver((entries) => {
