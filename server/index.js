@@ -481,7 +481,11 @@ app.get("/api/premios", (req, res) => {
     if (cat.dato) {
       // premio por DATOS: el podio lo carga el organizador (Panel → Resultados); sin podio, no sale
       const d = cat.datoPodio || {};
-      if ((d.ganadores || []).length) premios.push(podio(cat, d.ganadores, d.segundos || [], d.terceros || []));
+      // tabla opcional (ranking completo con el desempate marcado): agrega una pantalla tras el podio
+      if ((d.ganadores || []).length) premios.push({
+        ...podio(cat, d.ganadores, d.segundos || [], d.terceros || []),
+        ...(Array.isArray(d.tabla) && d.tabla.length ? { tabla: d.tabla, tablaNota: d.tablaNota || "" } : {}),
+      });
       continue;
     }
     const r = votados.find((x) => x.id === cat.id);

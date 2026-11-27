@@ -70,7 +70,15 @@ podio1Titulo:G.length>1?'Ganadores · empate':'Ganador',
 podio2Titulo:S.length>1?'Segundo puesto · empate':'Segundo puesto',
 podio3Titulo:T.length>1?'Tercer puesto · empate':'Tercer puesto',
 ganadorFont:{1:'128px',2:'104px',3:'84px'}[G.length]||'70px',
-palmaresFilas:Math.max(1,Math.ceil(((window.AULLAME_PREMIOS||[]).filter(function(x){return !x.mayor;}).length||7)/2))};};
+palmaresFilas:Math.max(1,Math.ceil(((window.AULLAME_PREMIOS||[]).filter(function(x){return !x.mayor;}).length||7)/2)),
+tablaFilas:((premio&&premio.tabla)||[]).map(function(r,k){
+var perdio=r.dest==='perdio',gano=r.dest==='gano';
+return{pos:r.pos,nombre:m(r.id).nombre,v:r.v,p:r.p,wr:r.wr,delay:(k*0.08).toFixed(2)+'s',
+rowBg:k===0?'rgba(192, 57, 43, .14)':'transparent',
+vBg:r.empate?'rgba(232, 200, 116, .16)':'transparent',vColor:r.empate?'#e8c874':'#ece7db',
+wrBg:perdio?'rgba(192, 57, 43, .45)':(gano?'rgba(47, 208, 196, .16)':'transparent'),
+wrColor:perdio?'#ffd2cb':(gano?'#9ff3ea':'#ece7db'),wrWeight:(perdio||gano)?'700':'400'};}),
+tablaNota:(premio&&premio.tablaNota)||''};};
 })();</script>`;
 // (intervalo y no MutationObserver: la presentación compilada reemplaza el
 //  documento entero al arrancar, y un observer quedaría en el documento viejo)
@@ -94,6 +102,11 @@ const TPL_PATCHES = [
     replace: `pasos.push({ t: "placa", i }, { t: "suspenso", i }, { t: "ganador", i });` },
   { find: `if (p.mayor) pasos.push({ t: "final", i });`,
     replace: `if (p.mayor) pasos.push({ t: "segundo", i }, { t: "final", i });` },
+  // premios con tabla (ej: El Choto): pantalla extra con el ranking completo tras el podio
+  { find: `else pasos.push({ t: "segundo", i });`,
+    replace: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i });` },
+  { find: `esCierre: t === "cierre",`,
+    replace: `esCierre: t === "cierre", esTabla: t === "tabla",` },
   // valores extra para las plantillas (fotos de todos los empatados, tercer puesto, títulos)
   { find: `ganadorSlot: premio ? "foto-" + premio.ganador : "",`,
     replace: `...(window.__aullameVals ? window.__aullameVals(premio, m) : {}), ganadorSlot: premio ? "foto-" + premio.ganador : "",` },
@@ -168,6 +181,41 @@ const RECUENTO = `<sc-if value="{{ esRecuento }}" hint-placeholder-val="{{ true 
 
     `;
 
+// Pantalla "tabla": ranking completo del premio (peor → mejor en El Choto) con el desempate
+// coloreado. Se inserta antes del cierre; solo se muestra si el premio trae "tabla".
+const TABLA_BEFORE = `<sc-if value="{{ esCierre }}"`;
+const tcell = (w) => `font-size: 28px; text-align: center; padding: 4px 0; border-radius: 8px;${w}`;
+const TABLA = `<sc-if value="{{ esTabla }}" hint-placeholder-val="{{ true }}">
+      <div style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding: 0 240px 70px;">
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="font-size: 22px; letter-spacing: .42em; text-transform: uppercase; color: #2fd0c4;">{{ premioNombre }} · la tabla completa</div>
+          <h3 style="font-family: var(--font-heading); font-weight: 400; font-size: 56px; line-height: 1; margin: 0;">Del primero al último</h3>
+        </div>
+        <div style="display: flex; flex-direction: column;">
+          <div style="display: grid; grid-template-columns: 80px 1fr 180px 180px 180px; padding: 0 18px 10px; font-size: 20px; letter-spacing: .28em; text-transform: uppercase; color: #8fa09e; border-bottom: 1px solid rgba(233, 200, 116, .35);">
+            <div>#</div><div>Participante</div><div style="text-align: center;">Victorias</div><div style="text-align: center;">Partidas</div><div style="text-align: center;">WR%</div>
+          </div>
+          <sc-for list="{{ tablaFilas }}" as="r" hint-placeholder-count="8">
+            <div style="display: grid; grid-template-columns: 80px 1fr 180px 180px 180px; align-items: center; padding: 6px 18px; border-bottom: 1px solid rgba(233, 200, 116, .14); background: {{ r.rowBg }}; animation: aw-up .5s both; animation-delay: {{ r.delay }};">
+              <div style="font-family: var(--font-heading); font-size: 30px; color: #2fd0c4; font-feature-settings: 'tnum';">{{ r.pos }}</div>
+              <div style="font-family: var(--font-heading); font-size: 36px; line-height: 1.1;">{{ r.nombre }}</div>
+              <div style="${tcell(" background: {{ r.vBg }}; color: {{ r.vColor }};")}">{{ r.v }}</div>
+              <div style="${tcell(" color: #8fa09e;")}">{{ r.p }}</div>
+              <div style="${tcell(" background: {{ r.wrBg }}; color: {{ r.wrColor }}; font-weight: {{ r.wrWeight }};")}">{{ r.wr }}</div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display: flex; gap: 34px; font-size: 22px; color: #8fa09e;">
+          <span><span style="display: inline-block; width: 18px; height: 18px; border-radius: 4px; background: rgba(232, 200, 116, .5); vertical-align: middle; margin-right: 10px;"></span>Empate en victorias</span>
+          <span><span style="display: inline-block; width: 18px; height: 18px; border-radius: 4px; background: rgba(192, 57, 43, .8); vertical-align: middle; margin-right: 10px;"></span>Pierde el desempate (peor WR%)</span>
+          <span><span style="display: inline-block; width: 18px; height: 18px; border-radius: 4px; background: rgba(47, 208, 196, .5); vertical-align: middle; margin-right: 10px;"></span>Se salva por WR%</span>
+        </div>
+        <p style="font-size: 23px; color: #e8c874; margin: 0; line-height: 1.4;">{{ tablaNota }}</p>
+      </div>
+    </sc-if>
+
+    `;
+
 function main() {
   if (!fs.existsSync(INPUT)) {
     console.error(`❌ No encuentro el export en:\n   ${INPUT}\n   Pasá la ruta como argumento: node scripts/build_ceremonia.mjs "C:/ruta/al/export.html"`);
@@ -205,6 +253,18 @@ function main() {
   if (a < 0 || b < a) { console.error("❌ No encontré la pantalla de segundo puesto en la plantilla."); process.exit(1); }
   if (html.slice(a, b) === enc(PODIO)) console.log("   = ya aplicado: podio");
   else { html = html.slice(0, a) + enc(PODIO) + html.slice(b); console.log("   + aplicado: podio (1°, 2° y 3°)"); }
+
+  // 1e) Pantalla de tabla (antes del cierre)
+  if (html.includes(enc(TABLA))) console.log("   = ya aplicado: tabla");
+  else if (html.includes(enc(`<sc-if value="{{ esTabla }}"`))) {
+    // versión anterior de la tabla: reemplazarla entera
+    const ta = html.indexOf(enc(`<sc-if value="{{ esTabla }}"`)), tb = html.indexOf(enc(TABLA_BEFORE));
+    html = html.slice(0, ta) + enc(TABLA) + html.slice(tb); console.log("   + actualizado: tabla");
+  } else {
+    const tb = html.indexOf(enc(TABLA_BEFORE));
+    if (tb < 0) { console.error("❌ No encontré la pantalla de cierre en la plantilla."); process.exit(1); }
+    html = html.slice(0, tb) + enc(TABLA) + html.slice(tb); console.log("   + aplicado: tabla (ranking completo)");
+  }
 
   // 1d) Palmarés en dos columnas
   const ra = html.indexOf(enc(RECUENTO_START)), rb = html.indexOf(enc(RECUENTO_END));
