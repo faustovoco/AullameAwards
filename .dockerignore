@@ -17,3 +17,6 @@ data
 *.log
 .DS_Store
 scratchpad
+
+# Proyectos de video (Remotion): no son parte del sitio
+video

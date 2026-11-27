@@ -20,3 +20,10 @@ data/
 # Sistema
 *.log
 .DS_Store
+
+# Material de diseño (medallas para el grabador), no es parte del sitio
+medallas/
+
+# Remotion: renders y salidas (los MP4 van al volumen del server, no a git)
+video/*/out/
+video/*/Renders/
