@@ -73,8 +73,8 @@ ganadorFont:{1:'128px',2:'104px',3:'84px'}[G.length]||'70px',
 palmaresFilas:Math.max(1,Math.ceil(((window.AULLAME_PREMIOS||[]).filter(function(x){return !x.mayor;}).length||7)/2)),
 tablaFilas:((premio&&premio.tabla)||[]).map(function(r,k){
 var perdio=r.dest==='perdio',gano=r.dest==='gano';
-return{pos:r.pos,nombre:m(r.id).nombre,v:r.v,p:r.p,wr:r.wr,delay:(k*0.08).toFixed(2)+'s',
-rowBg:k===0?'rgba(192, 57, 43, .14)':'transparent',
+return{pos:r.pos,nombre:m(r.id).nombre,dias:r.dias||'',adj:r.adj||'',v:r.v,p:r.p,wr:r.wr,delay:(k*0.08).toFixed(2)+'s',
+rowBg:k===0?'rgba(192, 57, 43, .16)':(perdio?'rgba(192, 57, 43, .07)':'transparent'),
 vBg:r.empate?'rgba(232, 200, 116, .16)':'transparent',vColor:r.empate?'#e8c874':'#ece7db',
 wrBg:perdio?'rgba(192, 57, 43, .45)':(gano?'rgba(47, 208, 196, .16)':'transparent'),
 wrColor:perdio?'#ffd2cb':(gano?'#9ff3ea':'#ece7db'),wrWeight:(perdio||gano)?'700':'400'};}),
@@ -186,31 +186,32 @@ const RECUENTO = `<sc-if value="{{ esRecuento }}" hint-placeholder-val="{{ true 
 const TABLA_BEFORE = `<sc-if value="{{ esCierre }}"`;
 const tcell = (w) => `font-size: 28px; text-align: center; padding: 4px 0; border-radius: 8px;${w}`;
 const TABLA = `<sc-if value="{{ esTabla }}" hint-placeholder-val="{{ true }}">
-      <div style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding: 0 240px 70px;">
+      <div style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding: 0 200px 70px;">
         <div style="display: flex; flex-direction: column; gap: 10px;">
           <div style="font-size: 22px; letter-spacing: .42em; text-transform: uppercase; color: #2fd0c4;">{{ premioNombre }} · la tabla completa</div>
           <h3 style="font-family: var(--font-heading); font-weight: 400; font-size: 56px; line-height: 1; margin: 0;">Del primero al último</h3>
         </div>
         <div style="display: flex; flex-direction: column;">
-          <div style="display: grid; grid-template-columns: 80px 1fr 180px 180px 180px; padding: 0 18px 10px; font-size: 20px; letter-spacing: .28em; text-transform: uppercase; color: #8fa09e; border-bottom: 1px solid rgba(233, 200, 116, .35);">
-            <div>#</div><div>Participante</div><div style="text-align: center;">Victorias</div><div style="text-align: center;">Partidas</div><div style="text-align: center;">WR%</div>
+          <div style="display: grid; grid-template-columns: 64px 1fr 140px 130px 130px 130px 170px; padding: 0 18px 10px; font-size: 18px; letter-spacing: .2em; text-transform: uppercase; color: #8fa09e; border-bottom: 1px solid rgba(233, 200, 116, .35);">
+            <div>#</div><div>Participante</div><div style="text-align: center;">Juntadas</div><div style="text-align: center;">Partidas</div><div style="text-align: center;">Victorias</div><div style="text-align: center;">WR%</div><div style="text-align: center; color: #e8c874;">Ajustado ▾</div>
           </div>
           <sc-for list="{{ tablaFilas }}" as="r" hint-placeholder-count="8">
-            <div style="display: grid; grid-template-columns: 80px 1fr 180px 180px 180px; align-items: center; padding: 6px 18px; border-bottom: 1px solid rgba(233, 200, 116, .14); background: {{ r.rowBg }}; animation: aw-up .5s both; animation-delay: {{ r.delay }};">
+            <div style="display: grid; grid-template-columns: 64px 1fr 140px 130px 130px 130px 170px; align-items: center; padding: 6px 18px; border-bottom: 1px solid rgba(233, 200, 116, .14); background: {{ r.rowBg }}; animation: aw-up .5s both; animation-delay: {{ r.delay }};">
               <div style="font-family: var(--font-heading); font-size: 30px; color: #2fd0c4; font-feature-settings: 'tnum';">{{ r.pos }}</div>
               <div style="font-family: var(--font-heading); font-size: 36px; line-height: 1.1;">{{ r.nombre }}</div>
-              <div style="${tcell(" background: {{ r.vBg }}; color: {{ r.vColor }};")}">{{ r.v }}</div>
+              <div style="${tcell(" color: #8fa09e;")}">{{ r.dias }}</div>
               <div style="${tcell(" color: #8fa09e;")}">{{ r.p }}</div>
-              <div style="${tcell(" background: {{ r.wrBg }}; color: {{ r.wrColor }}; font-weight: {{ r.wrWeight }};")}">{{ r.wr }}</div>
+              <div style="${tcell(" color: #ece7db;")}">{{ r.v }}</div>
+              <div style="${tcell(" color: #ece7db;")}">{{ r.wr }}</div>
+              <div style="${tcell(" background: {{ r.wrBg }}; color: {{ r.wrColor }}; font-weight: 700; box-shadow: inset 0 0 0 1px rgba(232, 200, 116, .4);")}">{{ r.adj }}</div>
             </div>
           </sc-for>
         </div>
-        <div style="display: flex; gap: 34px; font-size: 22px; color: #8fa09e;">
-          <span><span style="display: inline-block; width: 18px; height: 18px; border-radius: 4px; background: rgba(232, 200, 116, .5); vertical-align: middle; margin-right: 10px;"></span>Empate en victorias</span>
-          <span><span style="display: inline-block; width: 18px; height: 18px; border-radius: 4px; background: rgba(192, 57, 43, .8); vertical-align: middle; margin-right: 10px;"></span>Pierde el desempate (peor WR%)</span>
-          <span><span style="display: inline-block; width: 18px; height: 18px; border-radius: 4px; background: rgba(47, 208, 196, .5); vertical-align: middle; margin-right: 10px;"></span>Se salva por WR%</span>
+        <div style="display: flex; gap: 34px; font-size: 21px; color: #8fa09e;">
+          <span><span style="display: inline-block; width: 18px; height: 18px; border-radius: 4px; box-shadow: inset 0 0 0 2px rgba(232, 200, 116, .75); vertical-align: middle; margin-right: 10px;"></span>Ajustado = WR% corregido por cantidad de partidas · define el orden</span>
+          <span><span style="display: inline-block; width: 18px; height: 18px; border-radius: 4px; background: rgba(192, 57, 43, .8); vertical-align: middle; margin-right: 10px;"></span>Podio</span>
         </div>
-        <p style="font-size: 23px; color: #e8c874; margin: 0; line-height: 1.4;">{{ tablaNota }}</p>
+        <p style="font-size: 22px; color: #e8c874; margin: 0; line-height: 1.4;">{{ tablaNota }}</p>
       </div>
     </sc-if>
 
