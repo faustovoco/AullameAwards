@@ -232,7 +232,7 @@ app.post("/api/gallery/upload", uploadBig.array("files", 300), async (req, res) 
   if (!added.length) return res.status(400).json({ error: "No se pudo procesar ningún archivo" });
   content.gallery.fotos.push(...added);
   writeJSON(CONTENT_FILE, content);
-  res.json({ ok: true, count: added.length });
+  res.json({ ok: true, count: added.length, fotos: added });
 });
 
 // borrar fotos por id
@@ -402,6 +402,29 @@ function computeResults(ballotsOverride) {
 
 // resultados completos (solo admin, siempre disponibles)
 app.get("/api/admin/results", requireAdmin, (req, res) => res.json(computeResults()));
+
+// ---------- PRESENTACIÓN: "¿Qué pasó este año?" (collages de cada mes) ----------
+// Guarda SOLO el armado de los meses (y sus títulos) sobre el contenido actual,
+// sin pisar el resto (galería, votos, etc.).
+// body: { year, recap: { ENE: { layout, items:[...] }, ... }, titulos: { ENE: "..." } }
+app.put("/api/admin/recap", requireAdmin, (req, res) => {
+  const content = readContent();
+  const year = String((req.body && req.body.year) || content.event.currentYear);
+  const ed = content.editions[year];
+  if (!ed) return res.status(404).json({ error: "edición inexistente" });
+  const recap = (req.body && req.body.recap) || {};
+  ed.recap = recap;
+  const titulos = (req.body && req.body.titulos) || {};
+  ed.meses = Array.isArray(ed.meses) ? ed.meses : [];
+  for (const [mes, titulo] of Object.entries(titulos)) {
+    const m = ed.meses.find((x) => x.mes === mes);
+    if (m) m.titulo = String(titulo || "");
+    else if (titulo) ed.meses.push({ mes, titulo: String(titulo), desc: "" });
+  }
+  ed.meses.sort((a, b) => (MES_ORDER[a.mes] ?? 99) - (MES_ORDER[b.mes] ?? 99));
+  writeJSON(CONTENT_FILE, content);
+  res.json({ ok: true });
+});
 
 // ---------- MODO PRUEBA DE CEREMONIA ----------
 // Simula una votación al azar (cada integrante vota en cada categoría) y habilita

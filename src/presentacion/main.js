@@ -6,16 +6,13 @@ import { gsap } from "gsap";
 import { SplitText } from "gsap/SplitText";
 import { loadContent, fechaTexto } from "../content.js";
 import { initTrophy } from "../trophy.js";
-import { currentEdition, editionTimeline } from "../migrate.js";
+import { currentEdition } from "../migrate.js";
 import { lanzarCeremonia } from "../lanzar-ceremonia.js";
-import { LAYOUTS } from "./collages.js";
+import { MESES, datosMes } from "./recap.js";
 
 gsap.registerPlugin(SplitText);
 
 const W = 1920, H = 1080;
-const MESES = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV"];
-const NOMBRES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre"];
-const YT_DEMO = "aqz-KE-bpKQ"; // video de ejemplo (Big Buck Bunny, Blender) hasta que cargues los tuyos
 const rnd = gsap.utils.random;
 
 const h = (tag, cls, html) => {
@@ -25,46 +22,6 @@ const h = (tag, cls, html) => {
   return el;
 };
 const pad2 = (n) => String(n).padStart(2, "0");
-
-// acepta un link de YouTube en cualquier formato (watch, youtu.be, shorts, embed) o el id directo
-export function youtubeId(s) {
-  const m = String(s || "").match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
-  return m ? m[1] : (/^[\w-]{11}$/.test(String(s || "")) ? s : "");
-}
-
-// ---------- datos del recap ----------
-// Por ahora se arma solo: fotos y videos de la galería de cada mes, dejando un
-// espacio de plantilla por mes para que se vea cómo se completa.
-function vacio(slot) {
-  return { tipo: "vacio", etiqueta: slot.youtube ? "YouTube" : slot.prefer === "video" ? "Video" : "Foto" };
-}
-function elegirItems(fotos, slots) {
-  const imgs = fotos.filter((f) => !f.video), vids = fotos.filter((f) => f.video);
-  const plantilla = slots.length - 1;
-  let ii = 0, vi = 0;
-  return slots.map((s, i) => {
-    if (s.youtube) return { tipo: "youtube", id: YT_DEMO };
-    if (!fotos.length || i === plantilla) return vacio(s);
-    if (s.prefer === "video" && vids.length) { const v = vids[vi++ % vids.length]; return { tipo: "video", src: v.video, poster: v.t || "" }; }
-    if (imgs.length) { const f = imgs[Math.floor((ii++ + 0.5) * imgs.length / slots.length) % imgs.length]; return { tipo: "img", src: f.v || f.t }; }
-    if (vids.length) { const v = vids[vi++ % vids.length]; return { tipo: "video", src: v.video, poster: v.t || "" }; }
-    return vacio(s);
-  });
-}
-function datosRecap(content) {
-  const year = content.event.currentYear;
-  const ed = currentEdition(content) || {};
-  const tl = Object.fromEntries(editionTimeline(content, year).map((m) => [m.mes, m]));
-  const meta = Object.fromEntries((ed.meses || []).map((m) => [m.mes, m]));
-  return MESES.map((mes, i) => {
-    const layout = LAYOUTS[i % LAYOUTS.length];
-    return {
-      mes, num: i + 1, nombre: NOMBRES[i], layout,
-      titulo: meta[mes]?.titulo || tl[mes]?.titulo || "",
-      items: elegirItems(tl[mes]?.fotos || [], layout.slots),
-    };
-  });
-}
 
 // ---------- piezas visuales ----------
 const ICONOS = {
@@ -78,22 +35,26 @@ function placeholder(etiqueta, ayuda) {
   return h("div", "pz-ph", `${ICONOS[etiqueta] || ICONOS.Foto}<span>${etiqueta}</span><small>${ayuda || AYUDA[etiqueta] || ""}</small>`);
 }
 
-function mediaEl(item) {
+const etiquetaVacio = (slot) => slot.youtube ? "YouTube" : slot.prefer === "video" ? "Video" : "Foto";
+
+function mediaEl(item, slot) {
   const m = h("div", "pz-media");
-  if (item.tipo === "img") {
-    const img = new Image(); img.alt = ""; img.decoding = "async"; img.dataset.src = item.src;
+  if (!item) {
+    m.append(placeholder(etiquetaVacio(slot)));
+  } else if (item.tipo === "foto") {
+    const img = new Image(); img.alt = ""; img.decoding = "async"; img.dataset.src = item.v || item.t;
     m.append(img);
   } else if (item.tipo === "video") {
     const v = document.createElement("video");
     v.muted = true; v.loop = true; v.playsInline = true; v.preload = "none";
-    v.dataset.src = item.src; if (item.poster) v.poster = item.poster;
+    v.dataset.src = item.video; if (item.t) v.poster = item.t;
     m.append(v);
   } else if (item.tipo === "youtube") {
     m.dataset.yt = item.id;
     const thumb = new Image(); thumb.alt = ""; thumb.dataset.src = `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`;
     m.append(thumb);
   } else {
-    m.append(placeholder(item.etiqueta));
+    m.append(placeholder(etiquetaVacio(slot)));
   }
   return m;
 }
@@ -103,8 +64,8 @@ function slotEl(slot, item) {
   const el = h("div", `pz-slot pz-slot--${style}`);
   Object.assign(el.style, { left: slot.x + "px", top: slot.y + "px", width: slot.w + "px", height: slot.h + "px", zIndex: slot.z ?? 5 });
   el.dataset.r = slot.r || 0;
-  el.append(mediaEl(item));
-  if (style === "polaroid") el.append(h("div", "pz-caption", item.tipo === "vacio" ? "…" : ""));
+  el.append(mediaEl(item, slot));
+  if (style === "polaroid") el.append(h("div", "pz-caption", item ? "" : "…"));
   gsap.set(el, { rotation: slot.r || 0 });
   return el;
 }
@@ -350,7 +311,7 @@ function lineaDeTiempo() {
   addEventListener("resize", fit); fit();
   polvo(dust);
 
-  const recap = datosRecap(content);
+  const recap = MESES.map((_, i) => datosMes(content, i));
   const slides = [
     slidePortada(content),
     slideFrase({
@@ -398,7 +359,9 @@ function lineaDeTiempo() {
     if (lanzando || i < 0 || i === cur) return;
     if (i >= slides.length) { lanzando = true; gsap.to(stage, { autoAlpha: 0, duration: .8, onComplete: () => lanzarCeremonia() }); return; }
     const prev = slides[cur], next = slides[i], dir = i > cur ? 1 : -1;
-    if (actual) { actual.progress(1); actual.kill(); }
+    // si la animación anterior sigue corriendo, se completa al instante
+    // (progress(1) dispara su onComplete, que limpia `actual`: guardarla antes)
+    if (actual) { const previa = actual; actual = null; previa.progress(1); previa.kill(); }
     [i, i + 1, i + 2].forEach(cargar);
     const t = gsap.timeline({ onComplete: () => { actual = null; } });
     if (prev) {

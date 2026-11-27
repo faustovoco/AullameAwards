@@ -1,6 +1,8 @@
 import "./style.css";
 import "./admin.css";
 import { editionYears, currentEdition } from "./migrate.js";
+import { MESES, NOMBRES, YT_DEMO, datosMes, fotosDelMes, fotoAItem, autoItems, youtubeId } from "./presentacion/recap.js";
+import { LAYOUTS } from "./presentacion/collages.js";
 
 const root = document.getElementById("admin-root");
 const state = {
@@ -80,6 +82,7 @@ function renderApp() {
         ${years.map((y) => tabBtn("y:" + y, y + (y === c.event.currentYear ? " ●" : ""))).join("")}
         <button class="adm-add" id="add-year">+ Año</button>
         <span class="adm-tabsep"></span>
+        ${tabBtn("presentacion", "Presentación")}
         ${tabBtn("votantes", "Votantes")}
         ${tabBtn("resultados", "Resultados")}
         ${tabBtn("ajustes", "Ajustes")}
@@ -93,7 +96,7 @@ function renderApp() {
   const main = document.getElementById("adm-main");
   if (state.tab === "general") tabGeneral(main);
   else if (state.tab.startsWith("y:")) tabYear(main, state.tab.slice(2));
-  else ({ votantes: tabVotantes, resultados: tabResultados, ajustes: tabAjustes }[state.tab])(main);
+  else ({ presentacion: tabPresentacion, votantes: tabVotantes, resultados: tabResultados, ajustes: tabAjustes }[state.tab])(main);
 }
 const tabBtn = (id, label) => `<button data-tab="${id}" class="${state.tab === id ? "on" : ""}">${label}</button>`;
 
@@ -619,6 +622,202 @@ function toLocalInput(iso) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 function fromLocalInput(v) { return v ? new Date(v).toISOString() : ""; }
+
+// ---------------- TAB: PRESENTACIÓN ("¿Qué pasó este año?") ----------------
+// Cada mes tiene un collage: se elige qué va en cada recuadro (foto/video de la
+// Galería, uno nuevo que se sube a la Galería, o un link de YouTube).
+const PV = 0.25; // escala de la vista previa (1920×1080 → 480×270)
+const pad2 = (n) => String(n).padStart(2, "0");
+
+function recapDe(c) {
+  const ed = currentEdition(c);
+  if (!ed.recap || typeof ed.recap !== "object") ed.recap = {};
+  return ed.recap;
+}
+// al tocar un mes "automático" por primera vez, se arranca desde lo que ya se veía
+function cfgMes(i) {
+  const c = state.content, recap = recapDe(c), mes = MESES[i];
+  if (!recap[mes] || !Array.isArray(recap[mes].items)) {
+    const d = datosMes(c, i);
+    recap[mes] = { layout: d.layoutIdx, items: d.items.map((it) => (it && it.tipo === "youtube" && it.id === YT_DEMO ? null : it)) };
+  }
+  return recap[mes];
+}
+
+function tabPresentacion(main) {
+  const c = state.content, ed = currentEdition(c) || {};
+  if (!state.recapTitulos) {
+    state.recapTitulos = Object.fromEntries(MESES.map((m) => [m, ((ed.meses || []).find((x) => x.mes === m) || {}).titulo || ""]));
+  }
+  main.innerHTML = `
+    <section class="adm-sec">
+      <h2>Presentación · ¿Qué pasó este año? <a class="adm-add" href="/presentacion.html" target="_blank">Ver presentación ↗</a></h2>
+      <p class="adm-muted">Armá el collage de cada mes: tocá un recuadro para elegir una foto o video de la Galería, subir uno nuevo o pegar un link de YouTube.
+      Los meses que no armes se completan solos con las fotos de la Galería de ese mes.</p>
+    </section>
+    ${MESES.map((_, i) => mesCard(c, i)).join("")}
+    <div class="adm-savebar">
+      <button class="adm-save" id="save-recap">💾 Guardar presentación</button>
+      <span class="adm-muted">Se guardan los collages y los títulos de los meses.</span>
+    </div>`;
+
+  main.querySelectorAll("[data-rmes]").forEach((card) => {
+    const i = MESES.indexOf(card.dataset.rmes), mes = MESES[i];
+    card.querySelector("[data-rtitulo]").oninput = (e) => (state.recapTitulos[mes] = e.target.value);
+    card.querySelector("[data-rlayout]").onchange = (e) => {
+      const cfg = cfgMes(i), L = LAYOUTS[Number(e.target.value)];
+      cfg.layout = Number(e.target.value);
+      cfg.items = L.slots.map((_, k) => cfg.items[k] || null);
+      renderApp();
+    };
+    card.querySelector("[data-rauto]").onclick = () => {
+      const cfg = cfgMes(i), L = LAYOUTS[cfg.layout];
+      const fotos = fotosDelMes(c, mes);
+      if (!fotos.length) return toast(`No hay fotos de ${NOMBRES[i]} en la Galería`);
+      cfg.items = autoItems(fotos, L.slots);
+      renderApp();
+    };
+    card.querySelector("[data-rclear]").onclick = () => {
+      const cfg = cfgMes(i);
+      cfg.items = LAYOUTS[cfg.layout].slots.map(() => null);
+      renderApp();
+    };
+    card.querySelectorAll("[data-rslot]").forEach((b) => (b.onclick = () => abrirSelector(i, Number(b.dataset.rslot))));
+  });
+
+  document.getElementById("save-recap").onclick = async () => {
+    const r = await api("/api/admin/recap", {
+      method: "PUT",
+      body: JSON.stringify({ year: c.event.currentYear, recap: recapDe(c), titulos: state.recapTitulos }),
+    });
+    if (!r.ok) return toast("❌ Error al guardar");
+    // reflejar los títulos en el contenido local (para que otros guardados no los pisen)
+    ed.meses = Array.isArray(ed.meses) ? ed.meses : [];
+    for (const [mes, titulo] of Object.entries(state.recapTitulos)) {
+      const m = ed.meses.find((x) => x.mes === mes);
+      if (m) m.titulo = titulo; else if (titulo) ed.meses.push({ mes, titulo, desc: "" });
+    }
+    toast("✅ Presentación guardada");
+    renderApp();
+  };
+}
+
+function mesCard(c, i) {
+  const d = datosMes(c, i), L = d.layout, T = L.title;
+  const nFotos = fotosDelMes(c, d.mes).length;
+  return `
+    <section class="adm-sec adm-rc" data-rmes="${d.mes}">
+      <div class="adm-rc__head">
+        <div class="adm-rc__mes"><b>${pad2(i + 1)}</b> ${d.nombre}</div>
+        <input class="adm-rc__titulo" data-rtitulo placeholder="Título del mes (ej: Arranque de año)" value="${H(state.recapTitulos[d.mes])}" />
+        <select data-rlayout title="Diseño del collage">${LAYOUTS.map((l, k) => `<option value="${k}" ${k === d.layoutIdx ? "selected" : ""}>${l.nombre}</option>`).join("")}</select>
+        <span class="adm-rc__estado ${d.armado ? "ok" : ""}">${d.armado ? "✔ Armado" : "Automático (Galería)"}</span>
+      </div>
+      <div class="adm-rc__body">
+        <div class="adm-rc__prev">
+          <div class="adm-rc__titlebox" style="left:${T.x * PV}px;top:${T.y * PV}px;width:${T.w * PV}px;text-align:${T.align}">${d.nombre}</div>
+          ${L.slots.map((s, k) => slotPrev(s, d.items[k], k)).join("")}
+        </div>
+        <div class="adm-rc__side">
+          <button class="adm-up" data-rauto>✨ Completar con la Galería</button>
+          <button class="adm-del" data-rclear>Vaciar todo</button>
+          <a class="adm-view" href="/presentacion.html?s=${i + 3}" target="_blank">Ver este mes ↗</a>
+          <p class="adm-muted">${nFotos} foto(s)/video(s) de ${d.nombre} en la Galería.<br>Tocá un recuadro para cambiarlo.</p>
+        </div>
+      </div>
+    </section>`;
+}
+
+function slotPrev(s, item, k) {
+  const st = `left:${s.x * PV}px;top:${s.y * PV}px;width:${s.w * PV}px;height:${s.h * PV}px;transform:rotate(${s.r || 0}deg);z-index:${(s.z ?? 5) + 1}`;
+  let inner;
+  if (!item) inner = `<span class="adm-rc__plus">＋</span>`;
+  else if (item.tipo === "youtube") inner = `<img src="https://i.ytimg.com/vi/${H(item.id)}/mqdefault.jpg" alt=""><span class="adm-rc__badge">▶ YouTube</span>`;
+  else if (item.tipo === "video") inner = item.t ? `<img src="${H(item.t)}" alt=""><span class="adm-rc__badge">🎬</span>` : `<span class="adm-rc__plus">🎬</span>`;
+  else inner = `<img src="${H(item.t || item.v)}" alt="">`;
+  return `<button class="adm-rc__slot adm-rc__slot--${s.style || "frame"} ${item ? "" : "vacio"}" data-rslot="${k}" style="${st}" title="Recuadro ${k + 1}">${inner}</button>`;
+}
+
+// selector de contenido para un recuadro
+function abrirSelector(i, k) {
+  const c = state.content, mes = MESES[i], year = c.event.currentYear;
+  const asignar = (item) => { cfgMes(i).items[k] = item; cerrar(); renderApp(); };
+  const ov = document.createElement("div");
+  ov.className = "adm-modal";
+  ov.innerHTML = `
+    <div class="adm-modal__box">
+      <div class="adm-modal__head"><b>${NOMBRES[i]} · recuadro ${k + 1}</b><button class="adm-del" data-x>✕</button></div>
+      <div class="adm-modal__tabs">
+        <button data-pt="galeria" class="on">🖼️ Galería</button>
+        <button data-pt="subir">⬆️ Subir</button>
+        <button data-pt="youtube">▶ YouTube</button>
+      </div>
+      <div class="adm-modal__body"></div>
+      <div class="adm-modal__foot"><button class="adm-del" data-vaciar>Dejar vacío</button></div>
+    </div>`;
+  document.body.append(ov);
+  const body = ov.querySelector(".adm-modal__body");
+  const cerrar = () => ov.remove();
+  ov.querySelector("[data-x]").onclick = cerrar;
+  ov.onclick = (e) => { if (e.target === ov) cerrar(); };
+  ov.querySelector("[data-vaciar]").onclick = () => asignar(null);
+
+  let todoElAnio = false;
+  const vistas = {
+    galeria() {
+      const fotos = todoElAnio
+        ? (c.gallery.fotos || []).filter((f) => Number(f.year) === Number(year))
+        : fotosDelMes(c, mes);
+      body.innerHTML = `
+        <label class="adm-check"><input type="checkbox" data-todo ${todoElAnio ? "checked" : ""}/> Ver todo ${year} (no solo ${NOMBRES[i]})</label>
+        <div class="adm-pick">${fotos.map((f, n) => `
+          <button class="adm-pick__item" data-n="${n}" title="${f.video ? "Video" : "Foto"}">
+            ${f.t ? `<img loading="lazy" src="${H(f.t)}" alt="">` : "<span>🎬</span>"}${f.video ? '<span class="adm-pick__vid">▶</span>' : ""}
+          </button>`).join("") || `<p class="adm-muted">No hay fotos de ${todoElAnio ? year : NOMBRES[i]} en la Galería. Probá "Subir".</p>`}</div>`;
+      body.querySelector("[data-todo]").onchange = (e) => { todoElAnio = e.target.checked; vistas.galeria(); };
+      body.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => asignar(fotoAItem(fotos[Number(b.dataset.n)]))));
+    },
+    subir() {
+      body.innerHTML = `
+        <p class="adm-muted">Se sube a la Galería (álbum General, ${NOMBRES[i]} ${year}) y queda en este recuadro.</p>
+        <input type="file" data-file accept="image/*,video/*" />
+        <button class="adm-save" data-go disabled>Subir</button>
+        <p class="adm-muted" data-st></p>`;
+      const inp = body.querySelector("[data-file]"), go = body.querySelector("[data-go]"), st = body.querySelector("[data-st]");
+      inp.onchange = () => (go.disabled = !inp.files.length);
+      go.onclick = async () => {
+        go.disabled = true; st.textContent = "⏳ Subiendo y optimizando… (los videos pueden tardar)";
+        const fd = new FormData(); fd.append("files", inp.files[0]);
+        const r = await fetch(`/api/gallery/upload?album=general&year=${year}&mes=${mes}`,
+          { method: "POST", body: fd, headers: { "x-gallery-code": String(c.gallery.codigo || "") } });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !(j.fotos || []).length) { go.disabled = false; st.textContent = "❌ " + (j.error || "No se pudo subir"); return; }
+        c.gallery.fotos.push(...j.fotos); // que el próximo guardado general no las pise
+        asignar(fotoAItem(j.fotos[0]));
+      };
+    },
+    youtube() {
+      body.innerHTML = `
+        <p class="adm-muted">Pegá el link del video (sirve el de compartir, el de Shorts o el del navegador). En la presentación se reproduce al llegar a este mes.</p>
+        <input data-url placeholder="https://youtu.be/…" style="width:100%" />
+        <div data-prev class="adm-yt-prev"></div>
+        <button class="adm-save" data-go disabled>Usar este video</button>`;
+      const inp = body.querySelector("[data-url]"), go = body.querySelector("[data-go]"), prev = body.querySelector("[data-prev]");
+      inp.oninput = () => {
+        const id = youtubeId(inp.value);
+        go.disabled = !id;
+        prev.innerHTML = id ? `<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="">` : (inp.value ? "<span>Link no reconocido</span>" : "");
+      };
+      go.onclick = () => asignar({ tipo: "youtube", id: youtubeId(inp.value) });
+      inp.focus();
+    },
+  };
+  ov.querySelectorAll("[data-pt]").forEach((b) => (b.onclick = () => {
+    ov.querySelectorAll("[data-pt]").forEach((x) => x.classList.toggle("on", x === b));
+    vistas[b.dataset.pt]();
+  }));
+  vistas.galeria();
+}
 
 // ---------------- init ----------------
 if (state.key) tryLogin(state.key); else renderLogin();
