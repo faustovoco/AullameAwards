@@ -13,6 +13,7 @@ public/img/2025-timeline/
 public/img/2025/
 public/img/uploads/
 public/img/contrib/
+public/img/gallery/
 
 # Datos que cambian en producción (votos + contenido en vivo) → van en el VOLUMEN
 data/
