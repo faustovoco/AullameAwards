@@ -387,7 +387,7 @@ function computeResults(ballotsOverride) {
     // los ternados de la pantalla: los más votados, siempre incluyendo a todos los ganadores
     const nominadosIds = ranked.map(([id]) => id).slice(0, Math.max(4, firsts.length));
     return {
-      categoria: cat.nombre, emoji: cat.emoji, mayor: !!cat.mayor,
+      id: cat.id, categoria: cat.nombre, emoji: cat.emoji, mayor: !!cat.mayor,
       nominados: nominadosIds.map(memberName),
       primero: joinNames(firsts.map(memberName)),
       segundo: joinNames(seconds.map(memberName)),
@@ -463,22 +463,30 @@ app.get("/api/premios", (req, res) => {
   if (votes.locked && !demo) return res.status(403).json({ error: "locked" });
   const content = readContent();
   const ed = currentEdition(content) || { categorias: [] };
-  const descByName = Object.fromEntries((ed.categorias || []).map((c) => [c.nombre, c.desc || ""]));
   const rnd = (ids) => ids[Math.floor(Math.random() * ids.length)] || "";
-  const premios = computeResults(demo ? votes.demo.ballots : undefined).map((r) => ({
-    nombre: r.categoria,
-    desc: descByName[r.categoria] || "",
-    nominados: r.nominadosIds,
-    ganador: r.primeroIds.join("+"),
-    segundo: r.segundoIds.join("+"),
-    ganadores: r.primeroIds,
-    segundos: r.segundoIds,
-    tercero: r.terceroIds.join("+"),
-    terceros: r.terceroIds,
-    cancionDe: rnd(r.primeroIds),
+  const podio = (cat, g, s, t) => ({
+    nombre: cat.nombre,
+    desc: cat.desc || "",
+    nominados: [],
+    ganador: g.join("+"), segundo: s.join("+"), tercero: t.join("+"),
+    ganadores: g, segundos: s, terceros: t,
+    cancionDe: rnd(g),
     nota: "",
-    ...(r.mayor ? { mayor: true } : {}),
-  }));
+    ...(cat.mayor ? { mayor: true } : {}),
+    ...(cat.dato ? { dato: true } : {}),
+  });
+  const votados = computeResults(demo ? votes.demo.ballots : undefined);
+  const premios = [];
+  for (const cat of ed.categorias || []) {
+    if (cat.dato) {
+      // premio por DATOS: el podio lo carga el organizador (Panel → Resultados); sin podio, no sale
+      const d = cat.datoPodio || {};
+      if ((d.ganadores || []).length) premios.push(podio(cat, d.ganadores, d.segundos || [], d.terceros || []));
+      continue;
+    }
+    const r = votados.find((x) => x.id === cat.id);
+    if (r) premios.push(podio(cat, r.primeroIds, r.segundoIds, r.terceroIds));
+  }
   // Orden del panel, pero el premio mayor SIEMPRE cierra la ceremonia:
   // la presentación arma el palmarés en el anteúltimo y el final en el último.
   premios.sort((a, b) => (a.mayor ? 1 : 0) - (b.mayor ? 1 : 0));

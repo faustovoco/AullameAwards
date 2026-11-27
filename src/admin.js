@@ -482,11 +482,13 @@ const ternaRow = (cat, members) => `
   </div>`;
 
 // ---------------- TAB: RESULTADOS ----------------
+const PODIO_KEYS = [["ganadores", "🥇 1°"], ["segundos", "🥈 2°"], ["terceros", "🥉 3°"]];
 async function tabResultados(main) {
   state.voteState = await (await api("/api/admin/state")).json();
   state.results = await (await api("/api/admin/results")).json();
   const demo = await (await api("/api/admin/demo")).json();
   const locked = state.voteState.locked;
+  const datos = (currentEdition(state.content)?.categorias || []).filter((c) => c.dato);
   main.innerHTML = `
     <section class="adm-sec">
       <h2>🧪 Modo prueba de la ceremonia</h2>
@@ -505,6 +507,19 @@ async function tabResultados(main) {
       </div>
       ${demo.demo ? `<div class="adm-demo-res">${demo.results.map((r) => `
         <div class="adm-demo-row"><span>${r.emoji} ${H(r.categoria)} ${r.mayor ? "⭐" : ""}</span><b>${H(r.primero)}${r.empate ? ` <em class="adm-tie">empate</em>` : ""}</b></div>`).join("")}</div>` : ""}
+    </section>
+    <section class="adm-sec">
+      <h2>📊 Premios por datos</h2>
+      <p class="adm-muted">Estos premios no se votan: cargá el podio según las métricas (Excel de winrates). Si hay empate, marcá a todos los empatados. Sin 1° puesto cargado, el premio no sale en la ceremonia.</p>
+      ${datos.map((cat) => `
+        <div class="adm-dato" data-dcid="${cat.id}">
+          <div class="adm-terna__title">${cat.emoji || "📊"} ${H(cat.nombre)}</div>
+          ${PODIO_KEYS.map(([k, lab]) => `
+            <div class="adm-dato__row"><span class="adm-dato__lab">${lab}</span>
+              ${state.content.members.map((m) => `<label class="adm-check2"><input type="checkbox" data-dk="${k}" data-pm="${m.id}" ${((cat.datoPodio || {})[k] || []).includes(m.id) ? "checked" : ""}/> ${H(m.nombre)}</label>`).join("")}
+            </div>`).join("")}
+        </div>`).join("") || `<p class="adm-muted">No hay premios marcados como "Dato".</p>`}
+      ${datos.length ? `<button class="adm-save" id="save-datos">💾 Guardar podios</button>` : ""}
     </section>
     <section class="adm-sec">
       <h2>Estado de la ceremonia</h2>
@@ -535,6 +550,18 @@ async function tabResultados(main) {
           </div>
         </div>`).join("")}
     </section>`;
+
+  // podios de los premios por datos
+  main.querySelectorAll("[data-dcid]").forEach((box) => {
+    const cat = datos.find((c) => c.id === box.dataset.dcid);
+    box.querySelectorAll("[data-dk]").forEach((chk) => (chk.onchange = () => {
+      const p = (cat.datoPodio = cat.datoPodio || { ganadores: [], segundos: [], terceros: [] });
+      const list = (p[chk.dataset.dk] = (p[chk.dataset.dk] || []).filter((x) => x !== chk.dataset.pm));
+      if (chk.checked) list.push(chk.dataset.pm);
+    }));
+  });
+  const sd = document.getElementById("save-datos");
+  if (sd) sd.onclick = async () => toast((await saveContent()).ok ? "✅ Podios guardados" : "❌ Error");
 
   const setDemo = async (body, msg) => {
     const r = await api("/api/admin/demo", { method: "POST", body: JSON.stringify(body) });
