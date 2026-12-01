@@ -280,6 +280,12 @@ app.post("/api/gallery/album", express.json(), requireGallery, (req, res) => {
 });
 
 // ---------- VOTACIÓN (público con token) ----------
+const normNombre = (s) => String(s || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+// integrante que corresponde a un votante: por el id guardado o por el nombre (no se puede autovotar)
+function miembroDeVotante(voter, members) {
+  return (members || []).find((m) => m.id === voter.memberId) ||
+         (members || []).find((m) => normNombre(m.nombre) === normNombre(voter.name)) || null;
+}
 app.get("/api/ballot/:token", (req, res) => {
   const votes = readJSON(VOTES_FILE, {});
   const content = readContent();
@@ -297,7 +303,9 @@ app.get("/api/ballot/:token", (req, res) => {
     ceremonia: ed.ceremonyDate || "",
     categories: orden.map((c) => {
       // no hay ternados: se vota entre todos los integrantes
-      const nominados = members.map((m) => ({ id: m.id, nombre: m.nombre, apodo: m.apodo, foto: m.foto }));
+      const yo = miembroDeVotante(voter, members);
+      const nominados = members.filter((m) => !yo || m.id !== yo.id)
+        .map((m) => ({ id: m.id, nombre: m.nombre, apodo: m.apodo, foto: m.foto }));
       return { id: c.id, nombre: c.nombre, emoji: c.emoji, desc: c.desc || "", imagen: c.imagen || "", dato: !!c.dato, mayor: !!c.mayor, nominados };
     }),
   });
@@ -309,6 +317,16 @@ app.post("/api/ballot/:token", (req, res) => {
   if (!voter) return res.status(404).json({ error: "Link inválido" });
   if (votes.ballots[voter.token]) return res.status(409).json({ error: "Ya votaste 🐺" });
   const picks = (req.body && req.body.votes) || {};
+  const content = readContent();
+  const ed = currentEdition(content) || { categorias: [] };
+  const members = content.members || [];
+  const yo = miembroDeVotante(voter, members);
+  const votables = new Set((ed.categorias || []).filter((c) => !c.dato).map((c) => c.id));
+  const ids = new Set(members.map((m) => m.id));
+  for (const [cat, pick] of Object.entries(picks)) {
+    if (!votables.has(cat) || !ids.has(pick)) return res.status(400).json({ error: "Voto inválido. Recargá la página y volvé a intentar." });
+    if (yo && pick === yo.id) return res.status(400).json({ error: "No podés votarte a vos mismo 🐺" });
+  }
   votes.ballots[voter.token] = picks;
   voter.voted = true;
   writeJSON(VOTES_FILE, votes);
@@ -333,9 +351,13 @@ app.post("/api/admin/voters", requireAdmin, (req, res) => {
   const votes = readJSON(VOTES_FILE, {});
   const names = (req.body && req.body.names) || [];
   const existing = votes.voters || [];
+  const members = readContent().members || [];
+  const usados = new Set();
   votes.voters = names.map((name, i) => {
-    const prev = existing[i];
-    return { id: "v" + (i + 1), name: String(name).trim(), token: prev ? prev.token : token() };
+    const prev = existing.find((v) => !usados.has(v.token) && normNombre(v.name) === normNombre(name));
+    if (prev) usados.add(prev.token);
+    const yo = miembroDeVotante({ name }, members);
+    return { id: "v" + (i + 1), name: String(name).trim(), token: prev ? prev.token : token(), memberId: yo ? yo.id : null };
   });
   writeJSON(VOTES_FILE, votes);
   res.json({ ok: true, voters: votes.voters });
@@ -460,7 +482,8 @@ function demoBallots() {
     const b = {};
     for (const cat of ed.categorias || []) {
       if (cat.dato) continue;
-      b[cat.id] = members[Math.floor(Math.random() * members.length)].id;
+      const otros = members.filter((m) => m.id !== voter.id);
+      b[cat.id] = otros[Math.floor(Math.random() * otros.length)].id;
     }
     ballots["demo-" + voter.id] = b;
   }
