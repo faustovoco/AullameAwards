@@ -338,6 +338,15 @@ app.post("/api/admin/voters", requireAdmin, (req, res) => {
   res.json({ ok: true, voters: votes.voters });
 });
 
+// reiniciar la votación: borra votantes, links y votos, y vuelve a bloquear
+// (para probar y después dejar todo en cero antes de mandar los links reales)
+app.post("/api/admin/reset-votos", requireAdmin, (req, res) => {
+  const votes = readJSON(VOTES_FILE, {});
+  votes.voters = []; votes.ballots = {}; votes.locked = true;
+  writeJSON(VOTES_FILE, votes);
+  res.json({ ok: true });
+});
+
 // bloquear/desbloquear resultados (desbloquear = habilita la ceremonia real)
 app.post("/api/admin/lock", requireAdmin, (req, res) => {
   const votes = readJSON(VOTES_FILE, {});

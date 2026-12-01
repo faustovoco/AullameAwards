@@ -439,6 +439,12 @@ function tabVotantes(main) {
     </section>
 
     <section class="adm-sec">
+      <h2>Reiniciar votación</h2>
+      <p class="adm-muted">Borra todos los votantes, sus links y los votos, y vuelve a bloquear los resultados. Usalo después de probar, antes de mandar los links reales. <b>No se puede deshacer.</b></p>
+      <button class="adm-del" id="reset-votos">🗑 Reiniciar votación</button>
+    </section>
+
+    <section class="adm-sec">
       <h2>Categorías: descripción e imagen · edición ${c.event.currentYear}</h2>
       <p class="adm-muted">No hay ternados: en cada categoría se vota entre todos los integrantes. Acá podés sumarle una descripción e imagen a cada una (se ven en la votación).</p>
       <div id="ternas">${(ed.categorias || []).map((cat) => ternaRow(cat, c.members)).join("")}</div>
@@ -449,6 +455,14 @@ function tabVotantes(main) {
     const names = document.getElementById("voters-names").value.split("\n").map((s) => s.trim()).filter(Boolean);
     const r = await api("/api/admin/voters", { method: "POST", body: JSON.stringify({ names }) });
     if (r.ok) { state.voteState = await (await api("/api/admin/state")).json(); toast("✅ Links generados"); renderApp(); }
+    else toast("❌ Error");
+  };
+  document.getElementById("reset-votos").onclick = async () => {
+    const n = state.voteState?.totalVoted || 0;
+    if (!confirm(`¿Reiniciar la votación? Se borran ${vs.voters.length} votante(s), sus links y ${n} voto(s). No se puede deshacer.`)) return;
+    if (!confirm("¿Seguro? Los links que ya mandaste dejan de funcionar.")) return;
+    const r = await api("/api/admin/reset-votos", { method: "POST" });
+    if (r.ok) { state.voteState = await (await api("/api/admin/state")).json(); toast("✅ Votación reiniciada"); renderApp(); }
     else toast("❌ Error");
   };
   main.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => {

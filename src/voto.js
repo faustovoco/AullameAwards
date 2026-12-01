@@ -34,7 +34,7 @@ function renderBallot(data) {
     <div class="vote-head">
       <div class="vote-kicker">AULLAME AWARDS · VOTACIÓN SECRETA</div>
       <h1 class="vote-title">Hola, ${H(data.voter.name)}</h1>
-      <p class="vote-sub">Elegí un ganador por categoría entre los nominados. Tu voto es anónimo.</p>
+      <p class="vote-sub">Elegí un ganador en cada categoría. Tu voto es secreto: nadie lo ve, ni siquiera el organizador.</p>
     </div>
     <form id="ballot"></form>
     <div class="vote-actions">
