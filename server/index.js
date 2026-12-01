@@ -325,7 +325,7 @@ app.post("/api/ballot/:token", (req, res) => {
   const ids = new Set(members.map((m) => m.id));
   for (const [cat, pick] of Object.entries(picks)) {
     if (!votables.has(cat) || !ids.has(pick)) return res.status(400).json({ error: "Voto inválido. Recargá la página y volvé a intentar." });
-    if (yo && pick === yo.id) return res.status(400).json({ error: "No podés votarte a vos mismo 🐺" });
+    if (yo && pick === yo.id) return res.status(400).json({ error: "No podés votarte a vos mismo 🐺\n\nRecargá la página (deslizá hacia abajo o F5): vas a ver la boleta actualizada, sin tu nombre entre las opciones." });
   }
   votes.ballots[voter.token] = picks;
   voter.voted = true;
