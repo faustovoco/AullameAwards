@@ -6,6 +6,12 @@ const token = params.get("t");
 
 const H = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const fechaLarga = (iso) => {
+  const d = new Date(iso);
+  return isNaN(d) ? "" : ` (${d.getDate()} de ${MESES_LARGOS[d.getMonth()]})`;
+};
+
 function shell(inner) { page.innerHTML = `<div class="vote-card">${inner}</div>`; }
 
 async function main() {
@@ -34,7 +40,13 @@ function renderBallot(data) {
     <div class="vote-head">
       <div class="vote-kicker">AULLAME AWARDS · VOTACIÓN SECRETA</div>
       <h1 class="vote-title">Hola, ${H(data.voter.name)}</h1>
-      <p class="vote-sub">Elegí un ganador en cada categoría. Tu voto es secreto: nadie lo ve, ni siquiera el organizador.</p>
+      <p class="vote-sub">Elegí un ganador en cada categoría. El Aullame del Año, el premio mayor, se vota al final.</p>
+    </div>
+    <div class="vote-secret">
+      <div class="vote-secret__title">🔒 Votación 100% secreta</div>
+      <p>Nadie puede ver los resultados hasta la noche de la ceremonia${fechaLarga(data.ceremonia)}.
+      <b>Ni siquiera el host:</b> el panel solo muestra quién ya votó, nunca a quién votó.
+      Los votos se revelan recién en la ceremonia.</p>
     </div>
     <form id="ballot"></form>
     <div class="vote-actions">

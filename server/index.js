@@ -288,11 +288,14 @@ app.get("/api/ballot/:token", (req, res) => {
   const ed = currentEdition(content) || { categorias: [] };
   const members = content.members || [];
   const byId = Object.fromEntries(members.map((m) => [m.id, m]));
+  // el Aullame del Año (premio mayor) siempre se vota último
+  const orden = [...(ed.categorias || [])].sort((a, b) => (a.mayor ? 1 : 0) - (b.mayor ? 1 : 0));
   res.json({
     ok: true,
     voter: { name: voter.name },
     alreadyVoted: !!votes.ballots[voter.token],
-    categories: (ed.categorias || []).map((c) => {
+    ceremonia: ed.ceremonyDate || "",
+    categories: orden.map((c) => {
       // no hay ternados: se vota entre todos los integrantes
       const nominados = members.map((m) => ({ id: m.id, nombre: m.nombre, apodo: m.apodo, foto: m.foto }));
       return { id: c.id, nombre: c.nombre, emoji: c.emoji, desc: c.desc || "", imagen: c.imagen || "", dato: !!c.dato, mayor: !!c.mayor, nominados };
@@ -409,8 +412,18 @@ function computeResults(ballotsOverride) {
   });
 }
 
-// resultados completos (solo admin, siempre disponibles)
-app.get("/api/admin/results", requireAdmin, (req, res) => res.json(computeResults()));
+// Los resultados son SECRETOS hasta la ceremonia: ni el host los puede ver.
+// Lo único que el panel puede saber es si hay empate en el 1° puesto de alguna
+// categoría: en cuál y cuántos empatan, nunca quiénes.
+app.get("/api/admin/empates", requireAdmin, (req, res) => {
+  const votes = readJSON(VOTES_FILE, {});
+  const r = computeResults();
+  res.json({
+    votaron: Object.keys(votes.ballots || {}).length,
+    total: (votes.voters || []).length,
+    empates: r.filter((x) => x.empate).map((x) => ({ categoria: x.categoria, emoji: x.emoji, mayor: x.mayor, empatados: x.primeroIds.length })),
+  });
+});
 
 // ---------- PRESENTACIÓN: "¿Qué pasó este año?" (collages de cada mes) ----------
 // Guarda SOLO el armado de los meses (y sus títulos) sobre el contenido actual,

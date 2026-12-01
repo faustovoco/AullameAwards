@@ -67,7 +67,6 @@ async function tryLogin(key) {
 async function loadAll() {
   state.content = await (await fetch("/api/content")).json();
   state.voteState = await (await api("/api/admin/state")).json();
-  try { state.results = await (await api("/api/admin/results")).json(); } catch { state.results = []; }
 }
 
 // ---------------- APP SHELL ----------------
@@ -418,6 +417,17 @@ function tabVotantes(main) {
   const namesText = vs.voters.map((v) => v.name).join("\n");
   main.innerHTML = `
     <section class="adm-sec">
+      <h2>¿Quiénes ya votaron? <span class="adm-badge">${vs.voters.filter((v) => v.voted).length} / ${vs.voters.length}</span></h2>
+      ${vs.voters.length ? `
+        <div class="adm-progress"><div style="width:${Math.round(100 * vs.voters.filter((v) => v.voted).length / vs.voters.length)}%"></div></div>
+        <div class="adm-chips">
+          ${vs.voters.map((v) => `<span class="adm-chip ${v.voted ? "ok" : ""}">${v.voted ? "✔" : "⏳"} ${H(v.name)}</span>`).join("")}
+        </div>
+        <p class="adm-muted">Solo se ve quién votó, nunca a quién votó.</p>`
+      : `<p class="adm-muted">Todavía no generaste los links (abajo).</p>`}
+    </section>
+
+    <section class="adm-sec">
       <h2>Votantes</h2>
       <p class="adm-muted">Un nombre por línea. Al generar, cada uno recibe un <b>link personal y secreto</b>.</p>
       <textarea id="voters-names" class="adm-names" rows="8" placeholder="Fulano&#10;Mengano&#10;...">${H(namesText)}</textarea>
@@ -502,7 +512,7 @@ const ternaRow = (cat, members) => `
 const PODIO_KEYS = [["ganadores", "🥇 1°"], ["segundos", "🥈 2°"], ["terceros", "🥉 3°"]];
 async function tabResultados(main) {
   state.voteState = await (await api("/api/admin/state")).json();
-  state.results = await (await api("/api/admin/results")).json();
+  const emp = await (await api("/api/admin/empates")).json();
   const demo = await (await api("/api/admin/demo")).json();
   const locked = state.voteState.locked;
   const datos = (currentEdition(state.content)?.categorias || []).filter((c) => c.dato);
@@ -551,21 +561,13 @@ async function tabResultados(main) {
       </div>
     </section>
     <section class="adm-sec">
-      <h2>Conteo interno (secreto)</h2>
-      <p class="adm-muted">${state.voteState.totalVoted} votos recibidos.</p>
-      ${state.results.map((r) => `
-        <div class="adm-result">
-          <div class="adm-result__cat">${r.emoji} ${H(r.categoria)} ${r.mayor ? "⭐" : ""}</div>
-          <div class="adm-result__bars">
-            ${r.detalle.length ? r.detalle.map((d) => `
-              <div class="adm-bar">
-                <span class="adm-bar__pos">${d.ganador ? "🥇" : r.segundoIds.length && d.votos === (r.detalle.find((x) => !x.ganador) || {}).votos ? "🥈" : "•"}</span>
-                <span class="adm-bar__name">${H(d.nombre)}</span>
-                <span class="adm-bar__fill" style="width:${Math.min(100, d.votos * 22)}px"></span>
-                <span class="adm-bar__n">${d.votos}</span>
-              </div>`).join("") : `<span class="adm-muted">Sin votos aún.</span>`}
-          </div>
-        </div>`).join("")}
+      <h2>🔒 Resultados secretos</h2>
+      <p class="adm-muted">Nadie puede ver los votos hasta la ceremonia, ni siquiera el host. ${emp.votaron} de ${emp.total} ya votaron.</p>
+      <h3 class="adm-sub">Empates en el 1° puesto</h3>
+      <p class="adm-muted">Solo se indica en qué categoría hay empate y cuántos empatan, nunca quiénes.${emp.votaron < emp.total ? " Todavía faltan votos: puede cambiar." : ""}</p>
+      ${emp.empates.length ? `<div class="adm-demo-res">${emp.empates.map((e) => `
+        <div class="adm-demo-row"><span>${e.emoji} ${H(e.categoria)} ${e.mayor ? "⭐" : ""}</span><b>Empate entre ${e.empatados}</b></div>`).join("")}</div>`
+        : `<p class="adm-muted">${emp.votaron ? "✅ No hay empates en el 1° puesto." : "Todavía no hay votos."}</p>`}
     </section>`;
 
   // podios de los premios por datos
