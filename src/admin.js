@@ -138,7 +138,7 @@ function tabGeneral(main) {
       </div>
       <div class="adm-grid2">
         <label>Fecha y hora del evento (edición en curso)<input id="cur-fecha" type="datetime-local" value="${toLocalInput(cur.ceremonyDate)}" /></label>
-        <div></div>
+        <label>Cierre de la votación <span class="adm-muted">(vacío = 00:00 del día del evento)</span><input id="cur-cierre" type="datetime-local" value="${toLocalInput(cur.cierreVotacion)}" /></label>
       </div>
       <label class="adm-logo">Logo (ícono del sitio)
         <div class="adm-logo__row">
@@ -163,6 +163,7 @@ function tabGeneral(main) {
   document.getElementById("cur-year").onchange = (e) => { c.event.currentYear = Number(e.target.value); renderApp(); };
   bind("cur-edicion", (v) => { if (c.editions[String(c.event.currentYear)]) c.editions[String(c.event.currentYear)].edicion = v; });
   bind("cur-fecha", (v) => { if (c.editions[String(c.event.currentYear)]) c.editions[String(c.event.currentYear)].ceremonyDate = fromLocalInput(v); });
+  bind("cur-cierre", (v) => { if (c.editions[String(c.event.currentYear)]) c.editions[String(c.event.currentYear)].cierreVotacion = fromLocalInput(v); });
 
   main.querySelector("[data-up='logo']").onclick = () => pickFiles(false, async (files) => {
     const [url] = await uploadFiles(files); c.event.logo = url; renderApp();

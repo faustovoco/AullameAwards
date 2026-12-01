@@ -281,15 +281,23 @@ app.post("/api/gallery/album", express.json(), requireGallery, (req, res) => {
 
 // ---------- VOTACIÓN (público con token) ----------
 const normNombre = (s) => String(s || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-// La votación cierra a la hora de la ceremonia (o antes, si se desbloquean los resultados).
-// Las fechas del panel no traen zona horaria: se interpretan en hora de Argentina (UTC-3),
-// porque el server corre en UTC y si no cerraría 3 horas antes.
+// La votación cierra a la hora cargada en el panel (ed.cierreVotacion) o, si no hay,
+// a las 00:00 del día de la ceremonia (o sea, al terminar el día anterior). También
+// cierra si se desbloquean los resultados. Las fechas sin zona horaria se interpretan
+// en hora de Argentina (UTC-3): el server corre en UTC.
+const conZonaAR = (iso) => (/([zZ]|[+-]\d\d:?\d\d)$/.test(iso) ? iso : iso + "-03:00");
 function cierreVotacion(ed) {
+  if (ed && ed.cierreVotacion) {
+    const t = Date.parse(conZonaAR(String(ed.cierreVotacion)));
+    if (!isNaN(t)) return t;
+  }
   const iso = String((ed && ed.ceremonyDate) || "");
   if (!iso) return null;
-  const conZona = /([zZ]|[+-]\d\d:?\d\d)$/.test(iso) ? iso : iso + "-03:00";
-  const t = Date.parse(conZona);
-  return isNaN(t) ? null : t;
+  const t = Date.parse(conZonaAR(iso));
+  if (isNaN(t)) return null;
+  const d = new Date(t - 3 * 3600e3); // fecha de la ceremonia en Argentina
+  const p = (n) => String(n).padStart(2, "0");
+  return Date.parse(`${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T00:00:00-03:00`);
 }
 function votacionCerrada(votes, ed) {
   if (votes.locked === false) return true;

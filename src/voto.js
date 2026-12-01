@@ -16,6 +16,10 @@ const fechaLarga = (iso) => {
 const cierreTexto = (ts) => {
   if (!ts) return "";
   const d = new Date(ts);
+  if (d.getHours() === 0 && d.getMinutes() === 0) {
+    const v = new Date(ts - 60000); // 00:00 del sábado = medianoche del viernes
+    return `el ${DIAS[v.getDay()]} ${v.getDate()} de ${MESES_LARGOS[v.getMonth()]} a la medianoche`;
+  }
   const hora = d.getMinutes() ? `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}` : `${d.getHours()}`;
   return `el ${DIAS[d.getDay()]} ${d.getDate()} de ${MESES_LARGOS[d.getMonth()]} a las ${hora} hs`;
 };
