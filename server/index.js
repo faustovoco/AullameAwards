@@ -281,6 +281,38 @@ app.post("/api/gallery/album", express.json(), requireGallery, (req, res) => {
 
 // ---------- VOTACIÓN (público con token) ----------
 const normNombre = (s) => String(s || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+// La votación cierra a la hora de la ceremonia (o antes, si se desbloquean los resultados).
+// Las fechas del panel no traen zona horaria: se interpretan en hora de Argentina (UTC-3),
+// porque el server corre en UTC y si no cerraría 3 horas antes.
+function cierreVotacion(ed) {
+  const iso = String((ed && ed.ceremonyDate) || "");
+  if (!iso) return null;
+  const conZona = /([zZ]|[+-]\d\d:?\d\d)$/.test(iso) ? iso : iso + "-03:00";
+  const t = Date.parse(conZona);
+  return isNaN(t) ? null : t;
+}
+function votacionCerrada(votes, ed) {
+  if (votes.locked === false) return true;
+  const t = cierreVotacion(ed);
+  return t != null && Date.now() >= t;
+}
+// valida una elección (categoría votable, integrante existente, sin autovoto); devuelve el error o null
+function errorDeEleccion(cat, pick, ctx) {
+  if (!ctx.votables.has(cat) || !ctx.ids.has(pick)) return "Voto inválido. Recargá la página y volvé a intentar.";
+  if (ctx.yo && pick === ctx.yo.id) return "No podés votarte a vos mismo 🐺\n\nRecargá la página (deslizá hacia abajo o F5): vas a ver la boleta actualizada, sin tu nombre entre las opciones.";
+  return null;
+}
+function contextoVoto(voter, content) {
+  const ed = currentEdition(content) || { categorias: [] };
+  const members = content.members || [];
+  return {
+    ed,
+    yo: miembroDeVotante(voter, members),
+    votables: new Set((ed.categorias || []).filter((c) => !c.dato).map((c) => c.id)),
+    ids: new Set(members.map((m) => m.id)),
+  };
+}
+
 // integrante que corresponde a un votante: por el id guardado o por el nombre (no se puede autovotar)
 function miembroDeVotante(voter, members) {
   return (members || []).find((m) => m.id === voter.memberId) ||
@@ -300,6 +332,10 @@ app.get("/api/ballot/:token", (req, res) => {
     ok: true,
     voter: { name: voter.name },
     alreadyVoted: !!votes.ballots[voter.token],
+    enviado: !!votes.ballots[voter.token],
+    misVotos: votes.ballots[voter.token] || (votes.borradores || {})[voter.token] || {},
+    cerrada: votacionCerrada(votes, ed),
+    cierre: cierreVotacion(ed),
     ceremonia: ed.ceremonyDate || "",
     categories: orden.map((c) => {
       // no hay ternados: se vota entre todos los integrantes
@@ -315,23 +351,43 @@ app.post("/api/ballot/:token", (req, res) => {
   const votes = readJSON(VOTES_FILE, {});
   const voter = (votes.voters || []).find((v) => v.token === req.params.token);
   if (!voter) return res.status(404).json({ error: "Link inválido" });
-  if (votes.ballots[voter.token]) return res.status(409).json({ error: "Ya votaste 🐺" });
+  const ctx = contextoVoto(voter, readContent());
+  if (votacionCerrada(votes, ctx.ed)) return res.status(403).json({ error: "La votación ya cerró 🐺" });
   const picks = (req.body && req.body.votes) || {};
-  const content = readContent();
-  const ed = currentEdition(content) || { categorias: [] };
-  const members = content.members || [];
-  const yo = miembroDeVotante(voter, members);
-  const votables = new Set((ed.categorias || []).filter((c) => !c.dato).map((c) => c.id));
-  const ids = new Set(members.map((m) => m.id));
   for (const [cat, pick] of Object.entries(picks)) {
-    if (!votables.has(cat) || !ids.has(pick)) return res.status(400).json({ error: "Voto inválido. Recargá la página y volvé a intentar." });
-    if (yo && pick === yo.id) return res.status(400).json({ error: "No podés votarte a vos mismo 🐺\n\nRecargá la página (deslizá hacia abajo o F5): vas a ver la boleta actualizada, sin tu nombre entre las opciones." });
+    const err = errorDeEleccion(cat, pick, ctx);
+    if (err) return res.status(400).json({ error: err });
   }
-  votes.ballots[voter.token] = picks;
+  const faltan = [...ctx.votables].filter((c) => !picks[c]);
+  if (faltan.length) return res.status(400).json({ error: `Te faltan ${faltan.length} categoría(s) por elegir.` });
+  // se guarda como voto enviado (si ya había votado, lo reemplaza: puede cambiarlo hasta el cierre)
+  votes.ballots[voter.token] = { ...picks };
+  votes.borradores = votes.borradores || {};
+  votes.borradores[voter.token] = { ...picks };
   voter.voted = true;
   writeJSON(VOTES_FILE, votes);
   res.json({ ok: true });
 });
+
+// guardar UNA elección apenas se toca (autoguardado). Si ya había enviado el voto,
+// el cambio impacta directo en su voto enviado (no hace falta reenviar).
+app.post("/api/ballot/:token/elegir", (req, res) => {
+  const votes = readJSON(VOTES_FILE, {});
+  const voter = (votes.voters || []).find((v) => v.token === req.params.token);
+  if (!voter) return res.status(404).json({ error: "Link inválido" });
+  const ctx = contextoVoto(voter, readContent());
+  if (votacionCerrada(votes, ctx.ed)) return res.status(403).json({ error: "La votación ya cerró 🐺" });
+  const cat = String((req.body && req.body.cat) || ""), pick = String((req.body && req.body.pick) || "");
+  const err = errorDeEleccion(cat, pick, ctx);
+  if (err) return res.status(400).json({ error: err });
+  votes.borradores = votes.borradores || {};
+  votes.borradores[voter.token] = { ...(votes.borradores[voter.token] || votes.ballots[voter.token] || {}), [cat]: pick };
+  const enviado = !!votes.ballots[voter.token];
+  if (enviado) votes.ballots[voter.token][cat] = pick;
+  writeJSON(VOTES_FILE, votes);
+  res.json({ ok: true, enviado });
+});
+
 
 // ---------- ADMIN: votantes, lock, resultados ----------
 app.get("/api/admin/state", requireAdmin, (req, res) => {
@@ -367,7 +423,7 @@ app.post("/api/admin/voters", requireAdmin, (req, res) => {
 // (para probar y después dejar todo en cero antes de mandar los links reales)
 app.post("/api/admin/reset-votos", requireAdmin, (req, res) => {
   const votes = readJSON(VOTES_FILE, {});
-  votes.voters = []; votes.ballots = {}; votes.locked = true;
+  votes.voters = []; votes.ballots = {}; votes.borradores = {}; votes.locked = true;
   writeJSON(VOTES_FILE, votes);
   res.json({ ok: true });
 });

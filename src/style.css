@@ -749,3 +749,14 @@ a { color: inherit; text-decoration: none; }
 .vote-secret__title { font-family: var(--serif); letter-spacing: 2px; color: var(--teal); font-size: 16px; margin-bottom: 8px; }
 .vote-secret p { margin: 0; color: var(--bone); font-size: 15px; line-height: 1.6; }
 .vote-secret b { color: var(--gold-lite); font-weight: 600; }
+
+/* boleta: estado del voto y autoguardado por categoría */
+.vote-estado { margin: 0 0 24px; padding: 14px 18px; border-radius: 12px; text-align: left; font-size: 14px; line-height: 1.6;
+  color: var(--muted); border: 1px dashed rgba(232, 200, 116, .35); }
+.vote-estado.ok { color: var(--bone); border: 1px solid rgba(47, 208, 196, .5); background: rgba(47, 208, 196, .07); }
+.vote-estado b { color: var(--gold-lite); }
+.vote-saved { font-family: var(--sans, inherit); font-size: 11px; letter-spacing: .5px; text-transform: none; margin-left: 6px; color: var(--muted); }
+.vote-saved.ok { color: var(--teal); }
+.vote-saved.err { color: #ff8a7a; }
+button.vote-back { cursor: pointer; font: inherit; background: transparent; margin: 6px; }
+.vote-submit[hidden] { display: none !important; }
