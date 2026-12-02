@@ -9,6 +9,7 @@ import { initTrophy } from "../trophy.js";
 import { currentEdition } from "../migrate.js";
 import { lanzarCeremonia } from "../lanzar-ceremonia.js";
 import { MESES, datosMes } from "./recap.js";
+import { crearVisor } from "./visor.js";
 
 gsap.registerPlugin(SplitText);
 
@@ -66,8 +67,31 @@ function slotEl(slot, item) {
   el.dataset.r = slot.r || 0;
   el.append(mediaEl(item, slot));
   if (style === "polaroid") el.append(h("div", "pz-caption", item ? "" : "…"));
+  if (item && style !== "bleed") {
+    el.classList.add("pz-clic");
+    el._item = item;
+    if (item.tipo === "video" || item.tipo === "youtube") {
+      el.append(h("div", "pz-sonido", "🔊"));
+      el.addEventListener("mouseenter", () => sonido(el, true));
+      el.addEventListener("mouseleave", () => sonido(el, false));
+    }
+  }
   gsap.set(el, { rotation: slot.r || 0 });
   return el;
+}
+
+// sonido mientras el mouse está encima de un video (al salir, vuelve a mudo)
+function sonido(tile, on) {
+  const v = tile.querySelector(".pz-media > video");
+  if (v) {
+    if (on) { v.volume = 1; v.muted = false; }
+    else v.muted = true;
+  }
+  const f = tile.querySelector(".pz-media iframe");
+  if (f && f.contentWindow) {
+    f.contentWindow.postMessage(JSON.stringify({ event: "command", func: on ? "unMute" : "mute", args: [] }), "*");
+    if (on) f.contentWindow.postMessage(JSON.stringify({ event: "command", func: "setVolume", args: [100] }), "*");
+  }
 }
 
 // ---------- pantallas ----------
@@ -344,19 +368,28 @@ function lineaDeTiempo() {
       if (on && !f) {
         const id = box.dataset.yt;
         const ifr = document.createElement("iframe");
-        ifr.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&loop=1&playlist=${id}`;
+        ifr.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&loop=1&playlist=${id}&enablejsapi=1`;
         ifr.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
         ifr.setAttribute("allowfullscreen", "");
         ifr.style.opacity = "0";
         ifr.onload = () => gsap.to(ifr, { opacity: 1, duration: .8, delay: .4 });
         box.append(ifr);
-      } else if (!on && f) f.remove();
+        box.append(h("div", "pz-yt-cap"));
+      } else if (!on && f) { f.remove(); box.querySelector(".pz-yt-cap")?.remove(); }
     });
+  };
+
+  const visor = crearVisor(stage, W);
+  const abrirVisor = (tile) => {
+    const s = slides[cur];
+    const items = [...s.el.querySelectorAll(".pz-slot.pz-clic")].map((el) => ({ el, item: el._item }));
+    visor.abrir(items, items.findIndex((x) => x.el === tile), s.mes.nombre);
   };
 
   let cur = -1, actual = null, lanzando = false;
   function ir(i) {
     if (lanzando || i < 0 || i === cur) return;
+    if (visor.abierto()) visor.cerrar();
     if (i >= slides.length) { lanzando = true; gsap.to(stage, { autoAlpha: 0, duration: .8, onComplete: () => lanzarCeremonia() }); return; }
     const prev = slides[cur], next = slides[i], dir = i > cur ? 1 : -1;
     // si la animación anterior sigue corriendo, se completa al instante
@@ -376,8 +409,20 @@ function lineaDeTiempo() {
   }
 
   // navegación: clic derecha/izquierda, teclado, tocar en celular
-  addEventListener("click", (e) => { if (e.button === 0) ir(cur + (e.clientX < innerWidth / 2 ? -1 : 1)); });
+  addEventListener("click", (e) => {
+    if (e.button !== 0) return;
+    if (visor.abierto()) { if (!e.target.closest(".pz-lb__caja")) visor.cerrar(); return; }
+    const tile = e.target.closest(".pz-slot.pz-clic");
+    if (tile && slides[cur] && slides[cur].tipo === "mes" && slides[cur].el.contains(tile)) { abrirVisor(tile); return; }
+    ir(cur + (e.clientX < innerWidth / 2 ? -1 : 1));
+  });
   addEventListener("keydown", (e) => {
+    if (visor.abierto()) {
+      if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); visor.cerrar(); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); visor.pasar(1); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); visor.pasar(-1); }
+      return;
+    }
     if (["ArrowRight", " ", "Enter", "PageDown"].includes(e.key)) { e.preventDefault(); ir(cur + 1); }
     else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); ir(cur - 1); }
     else if (e.key.toLowerCase() === "f") {
@@ -389,6 +434,7 @@ function lineaDeTiempo() {
     document.body.classList.toggle("pz-izq", e.clientX < innerWidth / 2);
     document.body.classList.toggle("pz-der", e.clientX >= innerWidth / 2);
     document.body.classList.remove("pz-quieto");
+    document.body.classList.toggle("pz-sobre-medio", !!e.target.closest(".pz-slot.pz-clic") || visor.abierto());
     clearTimeout(quieto); quieto = setTimeout(() => document.body.classList.add("pz-quieto"), 1800);
   });
 

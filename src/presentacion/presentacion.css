@@ -137,3 +137,27 @@ body.pz { cursor: default; user-select: none; -webkit-font-smoothing: antialiase
 body.pz-izq .pz-hint--l, body.pz-der .pz-hint--r { opacity: .8; }
 body.pz-quieto .pz-hint { opacity: 0 !important; }
 .pz-count { position: fixed; right: 30px; bottom: 22px; z-index: 50; font-family: var(--pz-text); font-size: 13px; letter-spacing: .3em; color: rgba(143, 160, 158, .55); }
+
+/* ---------- fotos/videos que se pueden abrir ---------- */
+.pz-slot.pz-clic { cursor: zoom-in; }
+.pz-slot.pz-clic .pz-media { transition: filter .25s ease, box-shadow .25s ease; }
+.pz-slot.pz-clic:hover .pz-media { filter: brightness(1.1);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .6), 0 0 0 2px rgba(232, 200, 116, .85), 0 0 50px rgba(232, 200, 116, .25); }
+.pz-sonido { position: absolute; top: 12px; right: 12px; z-index: 3; width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 20px; background: rgba(5, 9, 10, .65); border: 1px solid rgba(232, 200, 116, .5);
+  opacity: 0; transform: scale(.8); transition: opacity .25s, transform .25s; pointer-events: none; }
+.pz-slot.pz-clic:hover .pz-sonido { opacity: 1; transform: scale(1); }
+.pz-yt-cap { position: absolute; inset: 0; z-index: 2; }
+body.pz-sobre-medio .pz-hint { opacity: 0 !important; }
+
+/* ---------- visor ---------- */
+.pz-lb { position: absolute; inset: 0; z-index: 60; visibility: hidden; }
+.pz-lb__fondo { position: absolute; inset: 0; background: rgba(3, 6, 7, .9); backdrop-filter: blur(10px); }
+.pz-lb__caja { position: absolute; border-radius: 10px; overflow: hidden; background: #000;
+  box-shadow: 0 40px 120px rgba(0, 0, 0, .8), 0 0 0 1px rgba(232, 200, 116, .45); }
+.pz-lb__caja img, .pz-lb__caja video, .pz-lb__caja iframe { width: 100%; height: 100%; object-fit: contain; display: block; border: 0; background: #000; }
+.pz-lb__pie { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; white-space: pre;
+  font-family: var(--pz-text); font-size: 17px; letter-spacing: .18em; color: var(--pz-muted); }
+.pz-lb__x { position: absolute; top: 22px; right: 36px; width: 54px; height: 54px; border-radius: 50%; cursor: pointer;
+  border: 1px solid rgba(232, 200, 116, .5); background: rgba(5, 9, 10, .6); color: var(--pz-gold); font-size: 22px; }
+.pz-lb__x:hover { background: rgba(232, 200, 116, .15); }
