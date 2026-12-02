@@ -161,3 +161,10 @@ body.pz-sobre-medio .pz-hint { opacity: 0 !important; }
 .pz-lb__x { position: absolute; top: 22px; right: 36px; width: 54px; height: 54px; border-radius: 50%; cursor: pointer;
   border: 1px solid rgba(232, 200, 116, .5); background: rgba(5, 9, 10, .6); color: var(--pz-gold); font-size: 22px; }
 .pz-lb__x:hover { background: rgba(232, 200, 116, .15); }
+
+/* pantalla previa: el clic habilita la música */
+.pz-empezar { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 18px; background: radial-gradient(ellipse at center, #1a1408 0%, #050403 70%); cursor: pointer; }
+.pz-empezar__t { font-family: "Cormorant Garamond", serif; font-size: clamp(40px, 6vw, 96px); color: #e8c873; letter-spacing: .06em; }
+.pz-empezar__s { font-family: "Lora", serif; font-size: clamp(14px, 1.4vw, 22px); color: #f3e9d2; opacity: .75; animation: pzLatir 2s ease-in-out infinite; }
+@keyframes pzLatir { 50% { opacity: .35; } }

@@ -6,7 +6,7 @@ import { gsap } from "gsap";
 
 const CAJA = { x: 160, y: 70, w: 1600, h: 900 }; // en coordenadas del escenario (1920×1080)
 
-export function crearVisor(stage, W) {
+export function crearVisor(stage, W, { alSonar = () => {} } = {}) {
   const el = document.createElement("div");
   el.className = "pz-lb";
   el.innerHTML = `<div class="pz-lb__fondo"></div><div class="pz-lb__caja"></div>
@@ -29,6 +29,7 @@ export function crearVisor(stage, W) {
 
   function mostrar(item) {
     caja.innerHTML = "";
+    alSonar(item.tipo !== "foto"); // un video con sonido pausa la música de fondo
     if (item.tipo === "foto") {
       const img = new Image(); img.alt = ""; img.src = item.v || item.t;
       caja.append(img);
@@ -78,6 +79,7 @@ export function crearVisor(stage, W) {
     cerrar() {
       if (!abierto) return;
       abierto = false;
+      alSonar(false);
       const tile = lista[idx].el;
       gsap.set(el, { pointerEvents: "none" }); // mientras se cierra, los clics no hacen nada
       caja.querySelectorAll("video").forEach((v) => v.pause());

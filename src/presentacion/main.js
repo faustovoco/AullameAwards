@@ -10,6 +10,7 @@ import { currentEdition } from "../migrate.js";
 import { lanzarCeremonia } from "../lanzar-ceremonia.js";
 import { MESES, datosMes } from "./recap.js";
 import { crearVisor } from "./visor.js";
+import { crearMusica } from "./musica.js";
 
 gsap.registerPlugin(SplitText);
 
@@ -81,7 +82,10 @@ function slotEl(slot, item) {
 }
 
 // sonido mientras el mouse está encima de un video (al salir, vuelve a mudo)
+const musica = crearMusica("/presentacion/musica.mp3");
 function sonido(tile, on) {
+  // la canción de fondo se pausa mientras suena el video, y después sigue donde estaba
+  if (on) musica.pausar("hover"); else musica.reanudar("hover");
   const v = tile.querySelector(".pz-media > video");
   if (v) {
     if (on) { v.volume = 1; v.muted = false; }
@@ -379,7 +383,7 @@ function lineaDeTiempo() {
     });
   };
 
-  const visor = crearVisor(stage, W);
+  const visor = crearVisor(stage, W, { alSonar: (on) => on ? musica.pausar("visor") : musica.reanudar("visor") });
   const abrirVisor = (tile) => {
     const s = slides[cur];
     const items = [...s.el.querySelectorAll(".pz-slot.pz-clic")].map((el) => ({ el, item: el._item }));
@@ -390,7 +394,7 @@ function lineaDeTiempo() {
   function ir(i) {
     if (lanzando || i < 0 || i === cur) return;
     if (visor.abierto()) visor.cerrar();
-    if (i >= slides.length) { lanzando = true; gsap.to(stage, { autoAlpha: 0, duration: .8, onComplete: () => lanzarCeremonia() }); return; }
+    if (i >= slides.length) { lanzando = true; musica.detener(); gsap.to(stage, { autoAlpha: 0, duration: .8, onComplete: () => lanzarCeremonia() }); return; }
     const prev = slides[cur], next = slides[i], dir = i > cur ? 1 : -1;
     // si la animación anterior sigue corriendo, se completa al instante
     // (progress(1) dispara su onComplete, que limpia `actual`: guardarla antes)
@@ -404,19 +408,21 @@ function lineaDeTiempo() {
     t.add(() => { gsap.set(next.el, { autoAlpha: 1 }); medios(next, true); next.alMostrar && next.alMostrar(); }, prev ? "-=0.05" : 0);
     t.add(next.enter(dir), "<");
     actual = t; cur = i;
+    musica.setModo(i === 0 ? "portada" : "resto");
     if (next.tipo === "mes") tl.mostrar(MESES.indexOf(next.mes.mes)); else tl.ocultar();
     count.textContent = `${pad2(i + 1)} / ${pad2(slides.length)}`;
   }
 
   // navegación: clic derecha/izquierda, teclado, tocar en celular
   addEventListener("click", (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !empezo) return;
     if (visor.abierto()) { if (!e.target.closest(".pz-lb__caja")) visor.cerrar(); return; }
     const tile = e.target.closest(".pz-slot.pz-clic");
     if (tile && slides[cur] && slides[cur].tipo === "mes" && slides[cur].el.contains(tile)) { abrirVisor(tile); return; }
     ir(cur + (e.clientX < innerWidth / 2 ? -1 : 1));
   });
   addEventListener("keydown", (e) => {
+    if (!empezo) return;
     if (visor.abierto()) {
       if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); visor.cerrar(); }
       else if (e.key === "ArrowRight") { e.preventDefault(); visor.pasar(1); }
@@ -440,6 +446,20 @@ function lineaDeTiempo() {
 
   // ?s=N abre directo en la pantalla N (útil para revisar un mes puntual)
   const inicio = Math.min(slides.length, Math.max(1, Number(new URLSearchParams(location.search).get("s")) || 1));
-  ir(inicio - 1);
-  window.__pz = { ir: (n) => ir(n - 1), terminar: () => actual && actual.progress(1) };
+  // la música necesita un clic para sonar: si el navegador no la deja arrancar sola,
+  // se muestra "Clic para comenzar" y la presentación arranca con ese clic
+  let empezo = false;
+  const arrancar = () => { if (empezo) return; empezo = true; musica.setModo(inicio === 1 ? "portada" : "resto"); ir(inicio - 1); };
+  try { musica.setModo(inicio === 1 ? "portada" : "resto"); await musica.iniciar(); arrancar(); }
+  catch {
+    const ov = h("div", "pz-empezar", `<div class="pz-empezar__t">Aullame Awards</div><div class="pz-empezar__s">Clic para comenzar 🔊</div>`);
+    document.body.append(ov);
+    ov.addEventListener("click", (e) => {
+      e.stopPropagation();
+      musica.iniciar().catch(() => {});
+      gsap.to(ov, { autoAlpha: 0, duration: .6, onComplete: () => ov.remove() });
+      arrancar();
+    });
+  }
+  window.__pz = { musica, ir: (n) => ir(n - 1), terminar: () => actual && actual.progress(1) };
 })();
