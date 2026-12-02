@@ -394,7 +394,7 @@ function lineaDeTiempo() {
   function ir(i) {
     if (lanzando || i < 0 || i === cur) return;
     if (visor.abierto()) visor.cerrar();
-    if (i >= slides.length) { lanzando = true; musica.detener(); gsap.to(stage, { autoAlpha: 0, duration: .8, onComplete: () => lanzarCeremonia() }); return; }
+    if (i >= slides.length) { lanzando = true; gsap.to(stage, { autoAlpha: 0, duration: .8, onComplete: () => { musica.guardarSegundo(); lanzarCeremonia(); } }); return; }
     const prev = slides[cur], next = slides[i], dir = i > cur ? 1 : -1;
     // si la animación anterior sigue corriendo, se completa al instante
     // (progress(1) dispara su onComplete, que limpia `actual`: guardarla antes)

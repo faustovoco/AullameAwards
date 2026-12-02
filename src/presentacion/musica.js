@@ -45,5 +45,7 @@ export function crearMusica(src) {
       activa = false;
       fundir(0, .8, () => a.pause());
     },
+    // el segundo en que va (la ceremonia sigue la canción desde ahí, bajita)
+    guardarSegundo() { try { sessionStorage.setItem("AULLAME_MUSICA_T", String(a.currentTime)); } catch {} },
   };
 }

@@ -1,6 +1,7 @@
 // Lanza la ceremonia de premios (public/ceremonia.html) con los datos de esa noche.
 // La usan el botón ▶ del inicio y el final de la presentación (recap del año).
 import { loadContent } from "./content.js";
+import { currentEdition } from "./migrate.js";
 
 // Guarda en sessionStorage los premios reales (si están desbloqueados o en modo prueba)
 // y los integrantes por id; si no hay datos reales, la ceremonia usa su ejemplo interno.
@@ -32,9 +33,30 @@ export async function prepararDatosCeremonia() {
     }
     sessionStorage.setItem("AULLAME_MIEMBROS", JSON.stringify(miembros));
   } catch {
-    sessionStorage.removeItem("AULLAME_PREMIOS");
-    sessionStorage.removeItem("AULLAME_MIEMBROS");
+    // votación todavía secreta: las categorías REALES, pero sin ganadores (un "???" en su lugar)
+    try { await premiosSinGanadores(); }
+    catch {
+      sessionStorage.removeItem("AULLAME_PREMIOS");
+      sessionStorage.removeItem("AULLAME_MIEMBROS");
+    }
   }
+}
+
+const SECRETO = "secreto";
+async function premiosSinGanadores() {
+  const content = await loadContent();
+  const ed = currentEdition(content);
+  const cats = (ed && ed.categorias) || [];
+  if (!cats.length) throw new Error("sin categorías");
+  const premios = cats.map((cat) => ({
+    nombre: cat.nombre, desc: cat.desc || "", nominados: [],
+    ganador: SECRETO, segundo: "", tercero: "", ganadores: [SECRETO], segundos: [], terceros: [],
+    cancionDe: "", nota: "",
+    ...(cat.mayor ? { mayor: true } : {}), ...(cat.dato ? { dato: true } : {}),
+  })).sort((a, b) => (a.mayor ? 1 : 0) - (b.mayor ? 1 : 0));
+  const miembros = { [SECRETO]: { nombre: "???", apodo: "Se revela en la ceremonia", foto: "", cancion: "", cancionInicio: 0 } };
+  sessionStorage.setItem("AULLAME_PREMIOS", JSON.stringify(premios));
+  sessionStorage.setItem("AULLAME_MIEMBROS", JSON.stringify(miembros));
 }
 
 // Prepara los datos y abre public/ceremonia.html; si no existe, llama a `fallback`.
