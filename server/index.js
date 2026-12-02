@@ -444,6 +444,26 @@ app.post("/api/admin/lock", requireAdmin, (req, res) => {
   res.json({ ok: true, locked: votes.locked });
 });
 
+// espacio en disco del server (dónde viven las fotos y videos) y cuánto ocupan
+app.get("/api/admin/disco", requireAdmin, (req, res) => {
+  const imgDir = path.join(ROOT, "public", "img");
+  let st;
+  try { st = fs.statfsSync(imgDir); } catch (e) { return res.status(500).json({ error: "No se pudo leer el disco: " + e.message }); }
+  const total = st.blocks * st.bsize, libre = st.bavail * st.bsize;
+  let fotos = 0, archivos = 0;
+  const recorrer = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) recorrer(p);
+      else { try { fotos += fs.statSync(p).size; archivos++; } catch {} }
+    }
+  };
+  try { recorrer(imgDir); } catch {}
+  const content = readContent();
+  const galeria = ((content.gallery && content.gallery.fotos) || []).length;
+  res.json({ total, libre, usado: total - libre, fotos, archivos, galeria });
+});
+
 // cambiar clave admin
 app.post("/api/admin/key", requireAdmin, (req, res) => {
   const votes = readJSON(VOTES_FILE, {});

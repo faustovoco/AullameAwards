@@ -605,6 +605,10 @@ async function tabResultados(main) {
 function tabAjustes(main) {
   main.innerHTML = `
     <section class="adm-sec">
+      <h2>💾 Espacio en el servidor</h2>
+      <div id="disco"><p class="adm-muted">Calculando…</p></div>
+    </section>
+    <section class="adm-sec">
       <h2>Cambiar clave de organizador</h2>
       <div class="adm-grid2">
         <label>Nueva clave<input id="newkey" type="text" placeholder="mínimo 4 caracteres" /></label>
@@ -615,6 +619,26 @@ function tabAjustes(main) {
       <h2>Sesión</h2>
       <button class="adm-del" id="logout">Cerrar sesión</button>
     </section>`;
+  // espacio en disco (fotos y videos viven en el disco del server)
+  (async () => {
+    const box = document.getElementById("disco");
+    try {
+      const r = await api("/api/admin/disco");
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Error");
+      const gb = (b) => (b / 1024 ** 3).toFixed(1).replace(".", ",") + " GB";
+      const pct = Math.round(100 * d.usado / d.total);
+      // promedio real por foto/video de la galería (incluye su miniatura)
+      const porItem = d.galeria ? d.fotos / d.galeria : 600 * 1024;
+      const entran = Math.floor(d.libre / porItem);
+      box.innerHTML = `
+        <div class="adm-progress"><div style="width:${pct}%"></div></div>
+        <p><b>Libre: ${gb(d.libre)}</b> de ${gb(d.total)} (${pct}% usado)</p>
+        <p class="adm-muted">Fotos y videos del sitio: ${gb(d.fotos)} · ${d.galeria.toLocaleString("es-AR")} en la Galería.</p>
+        <p class="adm-muted">Entran aprox. <b>${entran.toLocaleString("es-AR")} fotos/videos más</b>, calculando con el promedio actual (${(porItem / 1024 ** 2).toFixed(1).replace(".", ",")} MB cada uno, ya optimizados). Los videos largos ocupan bastante más.</p>`;
+    } catch (e) { box.innerHTML = `<p class="adm-muted">No se pudo calcular: ${H(e.message)}</p>`; }
+  })();
+
   document.getElementById("savekey").onclick = async () => {
     const newKey = document.getElementById("newkey").value.trim();
     const r = await api("/api/admin/key", { method: "POST", body: JSON.stringify({ newKey }) });
