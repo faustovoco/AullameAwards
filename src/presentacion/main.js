@@ -344,7 +344,7 @@ function lineaDeTiempo() {
     slidePortada(content),
     slideFrase({
       kicker: `Temporada ${content.event.currentYear}`, linea1: "¿Qué pasó", linea2: "este año?",
-      sub: "Once meses. Ocho lobos. Demasiadas anécdotas.",
+      sub: "8 amigos. 1 año. Demasiadas anécdotas.",
       extra: `<div class="pz-months-preview">${MESES.map((m) => `<span>${m}</span>`).join("")}</div>`,
     }),
     ...recap.map((m) => slideMes(m, recap.length)),

@@ -168,3 +168,6 @@ body.pz-sobre-medio .pz-hint { opacity: 0 !important; }
 .pz-empezar__t { font-family: "Cormorant Garamond", serif; font-size: clamp(40px, 6vw, 96px); color: #e8c873; letter-spacing: .06em; }
 .pz-empezar__s { font-family: "Lora", serif; font-size: clamp(14px, 1.4vw, 22px); color: #f3e9d2; opacity: .75; animation: pzLatir 2s ease-in-out infinite; }
 @keyframes pzLatir { 50% { opacity: .35; } }
+
+/* la máscara de las letras animadas no corta lo que baja de la línea (el ¿, la g, la j) */
+.pz-line-mask { padding: .22em .08em; margin: -.22em -.08em; }
