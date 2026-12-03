@@ -104,6 +104,9 @@ const enc = (s) => s.split('"').join('\\"').split("\n").join("\\n").split("</").
 
 // Cambios de estructura (texto normal; se codifican con enc):
 const TPL_PATCHES = [
+  // clic en la mitad izquierda vuelve un paso, en la derecha avanza (como en la presentación)
+  { find: "avanzar: this.avanzar,", replace: "avanzar: (e) => (e && e.clientX != null && e.clientX < window.innerWidth / 2 ? this.retroceder() : this.avanzar())," },
+  { find: 'if (e.key === "ArrowLeft") {', replace: 'if (e.key === "ArrowLeft" || e.key === "Backspace" || e.key === "PageUp") {' },
   // no hay ternados: placa → suspenso → ganador → podio (el mayor, además, cierra con su final)
   { find: `pasos.push({ t: "placa", i }, { t: "nominados", i }, { t: "suspenso", i }, { t: "ganador", i });`,
     replace: `pasos.push({ t: "placa", i }, { t: "suspenso", i }, { t: "ganador", i });` },
