@@ -12,7 +12,7 @@ var x=M[el.id.slice(5)],src=(x&&x.foto)||'';
 if(src){if(el.getAttribute('src')!==src)el.setAttribute('src',src);}
 else if(el.hasAttribute('src'))el.removeAttribute('src');});}
 setInterval(fill,250);
-var BG_VOL=0.12,bg=new Audio('/presentacion/musica.mp3'),bgPausa=false,bgPend=false,bgFade=0;bg.loop=true;bg.volume=0;
+var BG_VOL=0.07,bg=new Audio('/presentacion/musica.mp3'),bgPausa=false,bgPend=false,bgFade=0;bg.loop=true;bg.volume=0;
 bg.addEventListener('loadedmetadata',function(){try{var t=parseFloat(sessionStorage.getItem('AULLAME_MUSICA_T'));if(t>0&&t<bg.duration)bg.currentTime=t;}catch(e){}});
 function bgFadeTo(v,ms,fin){var v0=bg.volume,t0=performance.now(),id=++bgFade;(function f(){if(id!==bgFade)return;var t=Math.min(1,(performance.now()-t0)/ms);bg.volume=Math.max(0,Math.min(1,v0+(v-v0)*t));if(t<1)requestAnimationFrame(f);else if(fin)fin();})();}
 function bgTick(){if(bgPausa||bgPend||!bg.paused)return;bgPend=true;bg.play().then(function(){bgPend=false;bgFadeTo(BG_VOL,1500);}).catch(function(){bgPend=false;});}

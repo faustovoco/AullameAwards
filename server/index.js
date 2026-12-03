@@ -66,6 +66,19 @@ if (process.env.ADMIN_KEY) {
   } catch (e) { console.warn("sync ADMIN_KEY:", e.message); }
 }
 
+// Textos para la ceremonia (en otra persona y tiempo verbal que los de la votación):
+// se cargan una sola vez, solo en las categorías que todavía no tienen uno.
+// Después se editan desde el panel (General → Categorías).
+try {
+  const textos = JSON.parse(fs.readFileSync(path.join(__dirname, "textos-ceremonia.json"), "utf8"));
+  const content = readContent();
+  let n = 0;
+  for (const ed of Object.values(content.editions || {}))
+    for (const cat of ed.categorias || [])
+      if (!("descCeremonia" in cat) && textos[cat.id]) { cat.descCeremonia = textos[cat.id]; n++; }
+  if (n) { writeJSON(CONTENT_FILE, content); console.log(`📝 Textos de ceremonia cargados: ${n}`); }
+} catch (e) { console.warn("textos ceremonia:", e.message); }
+
 // --- app ---
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -618,7 +631,7 @@ app.get("/api/premios", (req, res) => {
   const rnd = (ids) => ids[Math.floor(Math.random() * ids.length)] || "";
   const podio = (cat, g, s, t) => ({
     nombre: cat.nombre,
-    desc: cat.desc || "",
+    desc: cat.descCeremonia || cat.desc || "", // texto pensado para la ceremonia (el otro es para votar)
     nominados: [],
     ganador: g.join("+"), segundo: s.join("+"), tercero: t.join("+"),
     ganadores: g, segundos: s, terceros: t,

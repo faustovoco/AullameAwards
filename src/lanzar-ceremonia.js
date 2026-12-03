@@ -49,7 +49,7 @@ async function premiosSinGanadores() {
   const cats = (ed && ed.categorias) || [];
   if (!cats.length) throw new Error("sin categorías");
   const premios = cats.map((cat) => ({
-    nombre: cat.nombre, desc: cat.desc || "", nominados: [],
+    nombre: cat.nombre, desc: cat.descCeremonia || cat.desc || "", nominados: [],
     ganador: SECRETO, segundo: "", tercero: "", ganadores: [SECRETO], segundos: [], terceros: [],
     cancionDe: "", nota: "",
     ...(cat.mayor ? { mayor: true } : {}), ...(cat.dato ? { dato: true } : {}),

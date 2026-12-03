@@ -366,7 +366,8 @@ const catRow = (c) => `
     <input class="adm-emoji" data-f="emoji" value="${H(c.emoji)}" />
     <div class="adm-catrow__main">
       <input data-f="nombre" placeholder="Categoría" value="${H(c.nombre)}" />
-      <textarea class="adm-catdesc" data-f="desc" placeholder="Descripción" rows="1">${H(c.desc)}</textarea>
+      <textarea class="adm-catdesc" data-f="desc" placeholder="Descripción (se ve en la votación)" rows="1">${H(c.desc)}</textarea>
+      <textarea class="adm-catdesc adm-catdesc--cer" data-f="descCeremonia" placeholder="Texto para la ceremonia (si está vacío, usa la descripción)" rows="1">${H(c.descCeremonia || "")}</textarea>
     </div>
     <div class="adm-catrow__flags">
       ${c.mayor ? `<span class="adm-badge adm-badge--mayor" title="El premio mayor siempre es el Aullame del Año">⭐ MAYOR</span>`

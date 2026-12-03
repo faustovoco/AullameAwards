@@ -204,3 +204,6 @@ button { cursor: pointer; }
 .adm-chip { font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
 .adm-chip.ok { color: #04110f; background: var(--teal); border-color: var(--teal); font-weight: 600; }
 .adm-sub { font-family: var(--serif); color: var(--gold-lite); font-size: 16px; margin: 18px 0 6px; }
+
+.adm-catdesc--cer { border-color: rgba(232, 200, 116, .35); }
+.adm-catdesc--cer::placeholder { color: rgba(232, 200, 116, .55); }
