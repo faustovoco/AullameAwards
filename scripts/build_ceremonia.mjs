@@ -35,7 +35,10 @@ document.querySelectorAll('image-slot[id^="foto-"]').forEach(function(el){
 var x=M[el.id.slice(5)],src=(x&&x.foto)||'';
 if(src){if(el.getAttribute('src')!==src)el.setAttribute('src',src);}
 else if(el.hasAttribute('src'))el.removeAttribute('src');});}
-setInterval(fill,250);
+window.__aullameVerVotos=false;
+window.addEventListener('keydown',function(e){if(e.key==='f'||e.key==='F'){window.__aullameVerVotos=!window.__aullameVerVotos;verVotos();}});
+function verVotos(){document.querySelectorAll('.aul-votos').forEach(function(el){el.style.display=window.__aullameVerVotos?'block':'none';});}
+setInterval(function(){fill();verVotos();},250);
 var BG_VOL=0.07,bg=new Audio('/presentacion/musica.mp3'),bgPausa=false,bgPend=false,bgFade=0;bg.loop=true;bg.volume=0;
 bg.addEventListener('loadedmetadata',function(){try{var t=parseFloat(sessionStorage.getItem('AULLAME_MUSICA_T'));if(t>0&&t<bg.duration)bg.currentTime=t;}catch(e){}});
 function bgFadeTo(v,ms,fin){var v0=bg.volume,t0=performance.now(),id=++bgFade;(function f(){if(id!==bgFade)return;var t=Math.min(1,(performance.now()-t0)/ms);bg.volume=Math.max(0,Math.min(1,v0+(v-v0)*t));if(t<1)requestAnimationFrame(f);else if(fin)fin();})();}
@@ -67,7 +70,9 @@ var G=premio?ids(premio.ganadores,premio.ganador):[],S=premio?ids(premio.segundo
 var big={1:470,2:380,3:310}[G.length]||250;
 var u=Math.min(330,Math.floor(1300/Math.max(1,G.length+0.72*S.length+0.58*T.length)));
 function fotos(list,size,podio,d0){return list.map(function(id,k){return{slotId:'foto-'+id,nombre:m(id).nombre,size:size+'px',podio:podio+'px',delay:(d0+k*0.15).toFixed(2)+'s'};});}
+function vt(list){var V=premio&&premio.votos;if(!V||!list.length)return'';var n=V[list[0]];if(n==null)return'';return n+(n===1?' voto':' votos');}
 return{
+votos1:vt(G),votos2:vt(S),votos3:vt(T),
 ganadoresFotos:fotos(G,big,u,0.1),
 segundosFotos:fotos(S,0,Math.round(u*0.72),0.2),
 tercerosFotos:fotos(T,0,Math.round(u*0.58),0.3),
@@ -139,7 +144,7 @@ const TPL_PATCHES = [
 // Se reemplaza el bloque entero, desde su <sc-if> hasta el del palmarés.
 const PODIO_START = `<sc-if value="{{ esSegundo }}"`;
 const PODIO_END = `<sc-if value="{{ esRecuento }}"`;
-const podioCol = (titulo, color, lista, borde, sombra, nombre, fs, delay) => `
+const podioCol = (titulo, color, lista, borde, sombra, nombre, fs, delay, votos) => `
           <div style="display: flex; flex-direction: column; align-items: center; gap: 20px; animation: aw-up .7s ${delay} both;">
             <div style="font-size: 24px; letter-spacing: .3em; text-transform: uppercase; color: ${color};">{{ ${titulo} }}</div>
             <div style="display: flex; gap: 16px;">
@@ -150,17 +155,18 @@ const podioCol = (titulo, color, lista, borde, sombra, nombre, fs, delay) => `
               </sc-for>
             </div>
             <div style="font-family: var(--font-heading); font-size: ${fs}; line-height: 1.05; text-align: center; max-width: 640px; color: ${color === "#e8c874" ? "#ece7db" : color};">{{ ${nombre} }}</div>
+            <div class="aul-votos" style="display: none; font-size: 30px; letter-spacing: .18em; text-transform: uppercase; color: #2fd0c4; animation: aw-up .4s both;">{{ ${votos} }}</div>
           </div>`;
 const PODIO = `<sc-if value="{{ esSegundo }}" hint-placeholder-val="{{ true }}">
       <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 56px;">
         <div style="font-size: 26px; letter-spacing: .42em; text-transform: uppercase; color: #e8c874;">{{ premioNombre }}</div>
         <div style="display: flex; align-items: flex-end; justify-content: center; gap: 80px;">${
-          podioCol("podio1Titulo", "#e8c874", "ganadoresFotos", "#e8c874", " box-shadow: 0 0 70px rgba(233, 200, 116, .18);", "ganadorNombre", "60px", "0s")}
+          podioCol("podio1Titulo", "#e8c874", "ganadoresFotos", "#e8c874", " box-shadow: 0 0 70px rgba(233, 200, 116, .18);", "ganadorNombre", "60px", "0s", "votos1")}
           <sc-if value="{{ haySegundo }}" hint-placeholder-val="{{ true }}">${
-          podioCol("podio2Titulo", "#8fa09e", "segundosFotos", "rgba(47, 208, 196, .35)", "", "segundoNombre", "44px", ".2s")}
+          podioCol("podio2Titulo", "#8fa09e", "segundosFotos", "rgba(47, 208, 196, .35)", "", "segundoNombre", "44px", ".2s", "votos2")}
           </sc-if>
           <sc-if value="{{ hayTercero }}" hint-placeholder-val="{{ true }}">${
-          podioCol("podio3Titulo", "#6f8583", "tercerosFotos", "rgba(143, 160, 158, .3)", "", "terceroNombre", "36px", ".35s")}
+          podioCol("podio3Titulo", "#6f8583", "tercerosFotos", "rgba(143, 160, 158, .3)", "", "terceroNombre", "36px", ".35s", "votos3")}
           </sc-if>
         </div>
       </div>

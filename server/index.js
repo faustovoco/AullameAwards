@@ -526,6 +526,7 @@ function computeResults(ballotsOverride) {
       empate: firsts.length > 1,
       // ids de integrantes (la presentación los busca por id, no por nombre)
       nominadosIds, primeroIds: firsts, segundoIds: seconds, terceroIds: thirds,
+      votos: counts, // { idIntegrante: cantidad } (la ceremonia los muestra con la tecla F)
       detalle: ranked.map(([id, n]) => ({ nombre: memberName(id), votos: n, ganador: n === topN })),
     };
   });
@@ -629,7 +630,7 @@ app.get("/api/premios", (req, res) => {
   const content = readContent();
   const ed = currentEdition(content) || { categorias: [] };
   const rnd = (ids) => ids[Math.floor(Math.random() * ids.length)] || "";
-  const podio = (cat, g, s, t) => ({
+  const podio = (cat, g, s, t, votos) => ({
     nombre: cat.nombre,
     desc: cat.descCeremonia || cat.desc || "", // texto pensado para la ceremonia (el otro es para votar)
     nominados: [],
@@ -637,6 +638,7 @@ app.get("/api/premios", (req, res) => {
     ganadores: g, segundos: s, terceros: t,
     cancionDe: rnd(g),
     nota: "",
+    ...(votos ? { votos } : {}),
     ...(cat.mayor ? { mayor: true } : {}),
     ...(cat.dato ? { dato: true } : {}),
   });
@@ -654,7 +656,7 @@ app.get("/api/premios", (req, res) => {
       continue;
     }
     const r = votados.find((x) => x.id === cat.id);
-    if (r) premios.push(podio(cat, r.primeroIds, r.segundoIds, r.terceroIds));
+    if (r) premios.push(podio(cat, r.primeroIds, r.segundoIds, r.terceroIds, r.votos));
   }
   // Orden del panel, pero el premio mayor SIEMPRE cierra la ceremonia:
   // la presentación arma el palmarés en el anteúltimo y el final en el último.

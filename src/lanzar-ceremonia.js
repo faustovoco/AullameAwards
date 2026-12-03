@@ -50,11 +50,14 @@ async function premiosSinGanadores() {
   if (!cats.length) throw new Error("sin categorías");
   const premios = cats.map((cat) => ({
     nombre: cat.nombre, desc: cat.descCeremonia || cat.desc || "", nominados: [],
-    ganador: SECRETO, segundo: "", tercero: "", ganadores: [SECRETO], segundos: [], terceros: [],
+    ganador: SECRETO, segundo: SECRETO + "2", tercero: SECRETO + "3",
+    ganadores: [SECRETO], segundos: [SECRETO + "2"], terceros: [SECRETO + "3"],
+    votos: { [SECRETO]: "?", [SECRETO + "2"]: "?", [SECRETO + "3"]: "?" },
     cancionDe: "", nota: "",
     ...(cat.mayor ? { mayor: true } : {}), ...(cat.dato ? { dato: true } : {}),
   })).sort((a, b) => (a.mayor ? 1 : 0) - (b.mayor ? 1 : 0));
-  const miembros = { [SECRETO]: { nombre: "???", apodo: "Se revela en la ceremonia", foto: "", cancion: "", cancionInicio: 0 } };
+  const oculto = { nombre: "???", apodo: "Se revela en la ceremonia", foto: "", cancion: "", cancionInicio: 0 };
+  const miembros = { [SECRETO]: oculto, [SECRETO + "2"]: oculto, [SECRETO + "3"]: oculto };
   sessionStorage.setItem("AULLAME_PREMIOS", JSON.stringify(premios));
   sessionStorage.setItem("AULLAME_MIEMBROS", JSON.stringify(miembros));
 }
