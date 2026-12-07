@@ -140,6 +140,8 @@ const enc = (s) => s.split('"').join('\\"').split("\n").join("\\n").split("</").
 
 // Cambios de estructura (texto normal; se codifican con enc):
 const TPL_PATCHES = [
+  // El Cooked: lluvia de emojis y palabras en vez del confeti
+  { optional: true, find: `/* sin campanita */ this.confeti();`, replace: `/* sin campanita */ if (p.i != null && PREMIOS[p.i] && PREMIOS[p.i].shitpost && window.__aullameLluvia) window.__aullameLluvia(); else this.confeti();` },
   // pantalla de cierre
   { find: `both;">Se apaga el reflector`, replace: `both;">Se cierra el año 2026` },
   { find: `Gracias por un año de anécdotas impresentables. Nos vemos en la III Edición.`, replace: `Gracias por un año increíble. Nos vemos en la III Edición, 2027.` },
@@ -147,7 +149,7 @@ const TPL_PATCHES = [
   { find: `(premio ? premio.nombre : "Palmarés")`, replace: `(premio ? premio.nombre : "Aullame Awards 2026")` },
   // sin la campanita (fanfarria) al salir el ganador: suena directo la canción de cada uno
   { find: `this.fanfarria();
-      this.confeti();`, replace: `/* sin campanita */ this.confeti();` },
+      this.confeti();`, replace: `/* sin campanita */ if (p.i != null && PREMIOS[p.i] && PREMIOS[p.i].shitpost && window.__aullameLluvia) window.__aullameLluvia(); else this.confeti();` },
   // El Cooked: después del 3-2-1 corre el edit shitpost y recién ahí el ganador
   { optional: true, find: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }, { t: "ganador", i });`,
     replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }); if (p.shitpost) pasos.push({ t: "edit", i }); pasos.push({ t: "ganador", i });` },

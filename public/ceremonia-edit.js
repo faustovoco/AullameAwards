@@ -135,6 +135,44 @@
     if (now - ultCambio > 1000) { reloj = 1; t0 = now - t * 1000; }
   }
 
+  // Lluvia shitpost para el ganador (en vez del confeti): emojis y palabras que caen girando,
+  // más una explosión de emojis desde el centro.
+  var LL_EMOJIS = ["💀", "😂", "🔥", "🤡", "😭", "🗿", "🍳", "👀", "💯", "🥩", "🫡", "😵‍💫", "🤣", "☠️", "🧑‍🍳", "🍗"];
+  var LL_PALABRAS = ["COOKED", "HE'S COOKED", "BRO 💀", "IT'S SO OVER", "WELL DONE", "-1000 AURA", "SKILL ISSUE", "L + RATIO", "NO WAY", "COCINADO", "WTF", "EMOTIONAL DAMAGE", "CERTIFIED COOKED", "RATIO", "GG", "F"];
+  var COLORES = ["#fff", "#ffe600", "#ff3b3b", "#00ff6a", "#2fd0c4", "#ff4fd8"];
+  var llCss = document.createElement("style");
+  llCss.textContent = "#aul-lluvia{position:fixed;inset:0;z-index:2147481000;pointer-events:none;overflow:hidden}" +
+    "#aul-lluvia .e{position:absolute;top:0;left:0;will-change:transform;line-height:1;white-space:nowrap}" +
+    "#aul-lluvia .w{font-family:Impact,'Anton','Arial Black',sans-serif;text-transform:uppercase;-webkit-text-stroke:3px #000;paint-order:stroke fill;letter-spacing:1px}";
+  document.head.appendChild(llCss);
+  window.__aullameLluvia = function () {
+    var viejo = document.getElementById("aul-lluvia"); if (viejo) viejo.remove();
+    var box = el(""); box.id = "aul-lluvia"; document.body.appendChild(box);
+    var W = innerWidth, Hh = innerHeight, k = Math.min(W / 1920, Hh / 1080) || 1;
+    var cae = function (txt, palabra, delay) {
+      var d = el(palabra ? "e w" : "e", { fontSize: (palabra ? rnd(44, 96) : rnd(60, 130)) * k + "px", color: palabra ? pick(COLORES) : "" }, txt);
+      box.append(d);
+      var x = rnd(-0.05, 0.95) * W, giro = rnd(-720, 720), dx = rnd(-160, 160) * k, dur = rnd(2600, 4600);
+      d.animate([
+        { transform: "translate(" + x + "px," + (-200 * k) + "px) rotate(0deg) scale(" + rnd(.8, 1.2) + ")" },
+        { transform: "translate(" + (x + dx) + "px," + (Hh + 200 * k) + "px) rotate(" + giro + "deg) scale(" + rnd(.8, 1.3) + ")" },
+      ], { duration: dur, delay: delay, easing: "cubic-bezier(.35,.05,.6,1)", fill: "both" });
+    };
+    for (var i = 0; i < 70; i++) cae(pick(LL_EMOJIS), false, rnd(0, 4200));
+    for (var j = 0; j < 26; j++) cae(pick(LL_PALABRAS), true, rnd(150, 4400));
+    // explosión inicial desde el centro
+    for (var b = 0; b < 26; b++) {
+      var e = el("e", { fontSize: rnd(70, 140) * k + "px" }, pick(LL_EMOJIS)); box.append(e);
+      var ang = rnd(0, Math.PI * 2), r = rnd(380, 900) * k, cx = W / 2, cy = Hh / 2;
+      e.animate([
+        { transform: "translate(" + cx + "px," + cy + "px) rotate(0deg) scale(.2)", opacity: 1 },
+        { transform: "translate(" + (cx + Math.cos(ang) * r) + "px," + (cy + Math.sin(ang) * r) + "px) rotate(" + rnd(-540, 540) + "deg) scale(1.2)", opacity: 1, offset: .75 },
+        { transform: "translate(" + (cx + Math.cos(ang) * r * 1.15) + "px," + (cy + Math.sin(ang) * r * 1.15 + 200 * k) + "px) rotate(" + rnd(-720, 720) + "deg) scale(.9)", opacity: 0 },
+      ], { duration: rnd(1300, 2000), easing: "cubic-bezier(.15,.8,.3,1)", fill: "both" });
+    }
+    setTimeout(function () { box.remove(); }, 9500);
+  };
+
   window.__aullameEdit = {
     precargar: function (f) { (f || []).forEach(function (src) { if (src) { var i = new Image(); i.src = src; } }); },
     iniciar: function (f, alTerminar) {
