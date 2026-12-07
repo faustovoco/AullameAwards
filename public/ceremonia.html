@@ -23,10 +23,10 @@ function bgPausar(){bgPausa=true;bgFadeTo(0,500,function(){if(bgPausa)bg.pause()
 function bgSeguir(){bgPausa=false;bgTick();}
 setInterval(bgTick,400);window.__aullameBg=bg;
 var SONG_SECS=10,song=null,songKey=null,np=null;
-var gMul=1,gId=0;
+var gMul=1,gId=0,curI=null,gPausaI=null;
 function gFade(v,ms,fin){var v0=gMul,t0=performance.now(),id=++gId;(function f(){if(id!==gId)return;var t=Math.min(1,(performance.now()-t0)/ms);gMul=v0+(v-v0)*t;if(t<1)requestAnimationFrame(f);else if(fin)fin();})();}
 window.addEventListener('keydown',function(e){if(e.key!=='g'&&e.key!=='G')return;if(window.__aullameEdit&&window.__aullameEdit.activo())return;
-gPausa=!gPausa;
+gPausa=!gPausa;gPausaI=curI;
 if(gPausa){bgFadeTo(0,700,function(){if(gPausa)bg.pause();});gFade(0,700,function(){if(gPausa&&song)song.pause();});}
 else{if(song){song.play().catch(function(){});}else if(!bgPausa){if(bg.paused)bgTick();else bgFadeTo(BG_VOL,700);}gFade(1,700);}});
 function npMostrar(txt){if(!txt)return;if(!np){np=document.createElement('div');np.id='aul-np';
@@ -41,6 +41,9 @@ function stopSong(){npOcultar();if(!song)return;var a=song;song=null;songKey=nul
 var edS=document.createElement('script');edS.src='/ceremonia-edit.js';edS.onload=function(){window.__aullameEdit.precargar(fotosEdit());};(document.head||document.documentElement).appendChild(edS);
 function fotosEdit(){var M=window.AULLAME_MIEMBROS||{},o=[];Object.keys(M).forEach(function(k){if(/^m[0-9]+$/.test(k)&&M[k]&&M[k].foto)o.push(M[k].foto);});return o;}
 window.__aullamePaso=function(p,premio){
+curI=p.i;
+// la pausa con G dura solo esa terna: al pasar a otro premio la música vuelve sola
+if(gPausa&&p.i!==gPausaI){gPausa=false;gFade(1,700);if(!song&&!bgPausa){if(bg.paused)bgTick();else bgFadeTo(BG_VOL,700);}}
 if(p.t==='edit'){stopSong();bgPausar();if(window.__aullameEdit)window.__aullameEdit.iniciar(fotosEdit(),function(){window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));});return;}
 if(window.__aullameEdit&&window.__aullameEdit.activo()){window.__aullameEdit.detener();if(p.t!=='ganador')bgSeguir();}
 if(p.t==='ganador'&&premio){
