@@ -71,7 +71,10 @@ var big={1:470,2:380,3:310}[G.length]||250;
 var u=Math.min(330,Math.floor(1300/Math.max(1,G.length+0.72*S.length+0.58*T.length)));
 function fotos(list,size,podio,d0){return list.map(function(id,k){return{slotId:'foto-'+id,nombre:m(id).nombre,size:size+'px',podio:podio+'px',delay:(d0+k*0.15).toFixed(2)+'s'};});}
 function vt(list){var V=premio&&premio.votos;if(!V||!list.length)return'';var n=V[list[0]];if(n==null)return'';return n+(n===1?' voto':' votos');}
+var ROT=['-1.3deg','.9deg','-.5deg','1.2deg','.6deg','-1deg','1.1deg','-.7deg'],DX=['0px','22px','-14px','10px','-18px','6px','16px','-8px'];
 return{
+pistasLista:((premio&&premio.pistas)||[]).map(function(t,k){return{texto:t,delay:(0.6+k*1.5).toFixed(2)+'s'};}),
+comentariosLista:((premio&&premio.comentarios)||[]).slice(0,8).map(function(t,k){return{texto:t,rot:ROT[k],dx:DX[k],delay:(0.3+k*0.18).toFixed(2)+'s'};}),
 votos1:vt(G),votos2:vt(S),votos3:vt(T),
 ganadoresFotos:fotos(G,big,u,0.1),
 segundosFotos:fotos(S,0,Math.round(u*0.72),0.2),
@@ -109,17 +112,25 @@ const enc = (s) => s.split('"').join('\\"').split("\n").join("\\n").split("</").
 
 // Cambios de estructura (texto normal; se codifican con enc):
 const TPL_PATCHES = [
+  // migraciones desde parches anteriores (si no están, se saltean)
+  { optional: true, find: `pasos.push({ t: "placa", i }, { t: "suspenso", i }, { t: "ganador", i });`,
+    replace: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
+  { optional: true, find: `if (p.mayor) pasos.push({ t: "segundo", i }, { t: "final", i });`,
+    replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(p.comentarios && p.comentarios.length ? [{ t: "comentarios", i }] : []), { t: "final", i });` },
+  { optional: true, find: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i });`,
+    replace: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i }); if (!p.mayor && p.comentarios && p.comentarios.length) pasos.push({ t: "comentarios", i });` },
   // clic en la mitad izquierda vuelve un paso, en la derecha avanza (como en la presentación)
   { find: "avanzar: this.avanzar,", replace: "avanzar: (e) => (e && e.clientX != null && e.clientX < window.innerWidth / 2 ? this.retroceder() : this.avanzar())," },
   { find: 'if (e.key === "ArrowLeft") {', replace: 'if (e.key === "ArrowLeft" || e.key === "Backspace" || e.key === "PageUp") {' },
   // no hay ternados: placa → suspenso → ganador → podio (el mayor, además, cierra con su final)
   { find: `pasos.push({ t: "placa", i }, { t: "nominados", i }, { t: "suspenso", i }, { t: "ganador", i });`,
-    replace: `pasos.push({ t: "placa", i }, { t: "suspenso", i }, { t: "ganador", i });` },
+    replace: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
   { find: `if (p.mayor) pasos.push({ t: "final", i });`,
-    replace: `if (p.mayor) pasos.push({ t: "segundo", i }, { t: "final", i });` },
+    replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(p.comentarios && p.comentarios.length ? [{ t: "comentarios", i }] : []), { t: "final", i });` },
   // premios con tabla (ej: El Choto): pantalla extra con el ranking completo tras el podio
   { find: `else pasos.push({ t: "segundo", i });`,
-    replace: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i });` },
+    replace: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i }); if (!p.mayor && p.comentarios && p.comentarios.length) pasos.push({ t: "comentarios", i });` },
+  { find: `esTabla: t === "tabla",`, replace: `esTabla: t === "tabla", esPistas: t === "pistas", esComentarios: t === "comentarios",` },
   { find: `esCierre: t === "cierre",`,
     replace: `esCierre: t === "cierre", esTabla: t === "tabla",` },
   // valores extra para las plantillas (fotos de todos los empatados, tercer puesto, títulos)
@@ -233,6 +244,63 @@ const TABLA = `<sc-if value="{{ esTabla }}" hint-placeholder-val="{{ true }}">
 
     `;
 
+// Estadísticas antes del ganador (premios por datos) y comentarios anónimos después del podio.
+// Se insertan antes de la tabla: orden en el html = PISTAS, COMENTARIOS, TABLA, CIERRE.
+const PISTAS_START = `<sc-if value="{{ esPistas }}"`;
+const COMENT_START = `<sc-if value="{{ esComentarios }}"`;
+const TABLA_START = `<sc-if value="{{ esTabla }}"`;
+const PISTAS = `<sc-if value="{{ esPistas }}" hint-placeholder-val="{{ true }}">
+      <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 56px; padding: 0 180px;">
+        <div style="display: flex; flex-direction: column; gap: 14px; align-items: center;">
+          <div style="font-size: 24px; letter-spacing: .42em; text-transform: uppercase; color: #2fd0c4;">{{ premioNombre }} · los números</div>
+          <h3 style="font-family: var(--font-heading); font-weight: 400; font-size: 76px; line-height: 1; margin: 0;">Antes de conocer al ganador…</h3>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 30px; align-items: center;">
+          <sc-for list="{{ pistasLista }}" as="p" hint-placeholder-count="4">
+            <div style="display: flex; align-items: center; gap: 30px; animation: aw-up .9s both; animation-delay: {{ p.delay }};">
+              <span style="width: 54px; height: 1px; background: #e8c874; flex: none;"></span>
+              <span style="font-family: var(--font-heading); font-size: 50px; line-height: 1.15; text-align: center; color: #ece7db;">{{ p.texto }}</span>
+              <span style="width: 54px; height: 1px; background: #e8c874; flex: none;"></span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    `;
+const COMENT = `<sc-if value="{{ esComentarios }}" hint-placeholder-val="{{ true }}">
+      <div style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 46px; padding: 0 170px 30px;">
+        <div style="display: flex; flex-direction: column; gap: 12px; align-items: center;">
+          <div style="font-size: 22px; letter-spacing: .42em; text-transform: uppercase; color: #2fd0c4;">{{ premioNombre }}</div>
+          <h3 style="font-family: var(--font-heading); font-weight: 400; font-style: italic; font-size: 66px; line-height: 1; margin: 0;">Lo que dijo la manada</h3>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; column-gap: 76px; row-gap: 34px; align-items: center;">
+          <sc-for list="{{ comentariosLista }}" as="c" hint-placeholder-count="8">
+            <div style="transform: rotate({{ c.rot }}) translateX({{ c.dx }});">
+              <div style="border: 3px solid #e8c874; padding: 24px 34px; min-height: 84px; display: flex; align-items: center; background: rgba(10, 19, 21, .72); box-shadow: 0 0 44px rgba(233, 200, 116, .08); font-size: 30px; line-height: 1.3; font-style: italic; color: #ece7db; animation: aw-up .6s both; animation-delay: {{ c.delay }};">“{{ c.texto }}”</div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    `;
+
+// pone (o actualiza) un bloque que va justo antes de "antes"
+function bloque(html, inicio, contenido, antes, nombre) {
+  if (html.includes(enc(contenido))) { console.log(`   = ya aplicado: ${nombre}`); return html; }
+  const a = html.indexOf(enc(inicio));
+  if (a >= 0) {
+    const b = html.indexOf(enc(antes), a);
+    console.log(`   + actualizado: ${nombre}`);
+    return html.slice(0, a) + enc(contenido) + html.slice(b);
+  }
+  const b = html.indexOf(enc(antes));
+  if (b < 0) { console.error(`❌ No encontré dónde poner: ${nombre}`); process.exit(1); }
+  console.log(`   + aplicado: ${nombre}`);
+  return html.slice(0, b) + enc(contenido) + html.slice(b);
+}
+
 function main() {
   if (!fs.existsSync(INPUT)) {
     console.error(`❌ No encuentro el export en:\n   ${INPUT}\n   Pasá la ruta como argumento: node scripts/build_ceremonia.mjs "C:/ruta/al/export.html"`);
@@ -258,6 +326,7 @@ function main() {
     const find = enc(p.find), replace = enc(p.replace);
     if (html.includes(replace)) { console.log(`   = ya aplicado: ${p.find.trim().slice(0, 60)}…`); continue; }
     if (!html.includes(find)) {
+      if (p.optional) continue;
       console.error(`❌ No encontré en la plantilla:\n   ${p.find.trim().slice(0, 120)}\n   ¿Cambió el diseño exportado?`);
       process.exit(1);
     }
@@ -282,6 +351,10 @@ function main() {
     if (tb < 0) { console.error("❌ No encontré la pantalla de cierre en la plantilla."); process.exit(1); }
     html = html.slice(0, tb) + enc(TABLA) + html.slice(tb); console.log("   + aplicado: tabla (ranking completo)");
   }
+
+  // 1f) Estadísticas (premios por datos) y comentarios: antes de la tabla
+  html = bloque(html, COMENT_START, COMENT, TABLA_START, "comentarios");
+  html = bloque(html, PISTAS_START, PISTAS, COMENT_START, "estadísticas antes del ganador");
 
   // 1d) Palmarés en dos columnas
   const ra = html.indexOf(enc(RECUENTO_START)), rb = html.indexOf(enc(RECUENTO_END));

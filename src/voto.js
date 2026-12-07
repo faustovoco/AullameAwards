@@ -51,6 +51,7 @@ function renderBallot(data) {
   const cats = data.categories;
   const votables = cats.filter((c) => !c.dato && (c.nominados || []).length > 0);
   const mis = data.misVotos || {};
+  const misCom = data.misComentarios || {};
   let enviado = !!data.enviado;
   const hasta = cierreTexto(data.cierre);
 
@@ -80,7 +81,7 @@ function renderBallot(data) {
       <legend><span class="vote-emoji">${c.emoji || "🏆"}</span> ${H(c.nombre)}${c.dato ? ` <span class="vote-dato-tag">se decide por datos</span>` : ` <span class="vote-saved" data-saved="${c.id}"></span>`}</legend>
       ${c.imagen ? `<div class="vote-cat__img"><img src="${H(c.imagen)}" alt=""></div>` : ""}
       ${c.desc ? `<p class="vote-cat__desc">${H(c.desc)}</p>` : ""}
-      ${c.dato ? `<p class="vote-dato-note">Este premio no se vota — se decide por datos del año. Se muestra para que lo conozcas.</p>` : `
+      ${c.dato ? `<p class="vote-dato-note">Este premio no se vota — se decide por datos del año. Igual podés dejarle un comentario.</p>` : `
       <div class="vote-options">
         ${(c.nominados || []).map((m) => `
           <label class="vote-opt">
@@ -92,6 +93,11 @@ function renderBallot(data) {
             </span>
           </label>`).join("")}
       </div>`}
+      <div class="vote-com">
+        <textarea class="vote-com__input" data-com="${c.id}" maxlength="100" rows="2"
+          placeholder="Dejá un comentario anónimo (opcional) · se lee en la ceremonia">${H(misCom[c.id] || "")}</textarea>
+        <div class="vote-com__pie"><span class="vote-saved" data-comsaved="${c.id}"></span><span class="vote-com__n" data-comn="${c.id}">${(misCom[c.id] || "").length}/100</span></div>
+      </div>
     </fieldset>`).join("");
 
   const submit = document.getElementById("submit");
@@ -145,6 +151,32 @@ function renderBallot(data) {
       input.checked = false;
       actualizar();
     }
+  });
+
+  // comentarios: se guardan solos un momento después de dejar de escribir (y al salir del campo)
+  const timers = {};
+  const marcaCom = (cat, tipo) => {
+    const el = form.querySelector(`[data-comsaved="${cat}"]`);
+    el.className = `vote-saved ${tipo}`;
+    el.textContent = tipo === "ok" ? "✓ comentario guardado" : tipo === "err" ? "⚠ no se guardó" : "guardando…";
+  };
+  const guardarCom = async (ta) => {
+    const cat = ta.dataset.com;
+    clearTimeout(timers[cat]);
+    if (ta.dataset.guardado === ta.value) return;
+    const texto = ta.value;
+    marcaCom(cat, "saving");
+    try { await api("/comentar", { cat, texto }); ta.dataset.guardado = texto; marcaCom(cat, "ok"); }
+    catch (err) { marcaCom(cat, "err"); }
+  };
+  form.querySelectorAll("[data-com]").forEach((ta) => {
+    ta.dataset.guardado = ta.value;
+    ta.addEventListener("input", () => {
+      form.querySelector(`[data-comn="${ta.dataset.com}"]`).textContent = `${ta.value.length}/100`;
+      clearTimeout(timers[ta.dataset.com]);
+      timers[ta.dataset.com] = setTimeout(() => guardarCom(ta), 900);
+    });
+    ta.addEventListener("blur", () => guardarCom(ta));
   });
 
   submit.onclick = async () => {

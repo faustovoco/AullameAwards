@@ -207,3 +207,7 @@ button { cursor: pointer; }
 
 .adm-catdesc--cer { border-color: rgba(232, 200, 116, .35); }
 .adm-catdesc--cer::placeholder { color: rgba(232, 200, 116, .55); }
+
+.adm-dato__pistas { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.adm-dato__pistas em { font-style: normal; opacity: .6; text-transform: none; letter-spacing: 0; }
+.adm-dato__pistas textarea { resize: vertical; min-height: 90px; }

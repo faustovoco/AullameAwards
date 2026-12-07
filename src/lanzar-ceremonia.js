@@ -54,6 +54,9 @@ async function premiosSinGanadores() {
     ganadores: [SECRETO], segundos: [SECRETO + "2"], terceros: [SECRETO + "3"],
     votos: { [SECRETO]: "?", [SECRETO + "2"]: "?", [SECRETO + "3"]: "?" },
     cancionDe: "", nota: "",
+    // los premios por datos muestran sus estadísticas; los comentarios siguen secretos
+    ...(cat.dato && cat.datoPodio && (cat.datoPodio.pistas || []).length ? { pistas: cat.datoPodio.pistas } : {}),
+    comentarios: Array(8).fill("🔒 Se revela en la ceremonia"),
     ...(cat.mayor ? { mayor: true } : {}), ...(cat.dato ? { dato: true } : {}),
   })).sort((a, b) => (a.mayor ? 1 : 0) - (b.mayor ? 1 : 0));
   const oculto = { nombre: "???", apodo: "Se revela en la ceremonia", foto: "", cancion: "", cancionInicio: 0 };

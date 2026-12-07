@@ -547,8 +547,11 @@ async function tabResultados(main) {
             <div class="adm-dato__row"><span class="adm-dato__lab">${lab}</span>
               ${state.content.members.map((m) => `<label class="adm-check2"><input type="checkbox" data-dk="${k}" data-pm="${m.id}" ${((cat.datoPodio || {})[k] || []).includes(m.id) ? "checked" : ""}/> ${H(m.nombre)}</label>`).join("")}
             </div>`).join("")}
+          <label class="adm-dato__pistas"><span class="adm-dato__lab">📈 Estadísticas antes del ganador <em>(una por línea, sin nombrarlo)</em></span>
+            <textarea data-pistas rows="4" placeholder="Con 34% de winrate&#10;Habiendo ganado 4 Catanes y 8 Bazas&#10;Con una diferencia de 3 puntos sobre el segundo">${H(((cat.datoPodio || {}).pistas || []).join("\n"))}</textarea>
+          </label>
         </div>`).join("") || `<p class="adm-muted">No hay premios marcados como "Dato".</p>`}
-      ${datos.length ? `<button class="adm-save" id="save-datos">💾 Guardar podios</button>` : ""}
+      ${datos.length ? `<button class="adm-save" id="save-datos">💾 Guardar podios y estadísticas</button>` : ""}
     </section>
     <section class="adm-sec">
       <h2>Estado de la ceremonia</h2>
@@ -580,6 +583,10 @@ async function tabResultados(main) {
       const list = (p[chk.dataset.dk] = (p[chk.dataset.dk] || []).filter((x) => x !== chk.dataset.pm));
       if (chk.checked) list.push(chk.dataset.pm);
     }));
+    box.querySelector("[data-pistas]").oninput = (e) => {
+      const p = (cat.datoPodio = cat.datoPodio || { ganadores: [], segundos: [], terceros: [] });
+      p.pistas = e.target.value.split("\n").map((x) => x.trim()).filter(Boolean);
+    };
   });
   const sd = document.getElementById("save-datos");
   if (sd) sd.onclick = async () => toast((await saveContent()).ok ? "✅ Podios guardados" : "❌ Error");

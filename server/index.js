@@ -79,6 +79,21 @@ try {
   if (n) { writeJSON(CONTENT_FILE, content); console.log(`📝 Textos de ceremonia cargados: ${n}`); }
 } catch (e) { console.warn("textos ceremonia:", e.message); }
 
+// Estadísticas que se muestran ANTES del ganador en los premios por datos (sacadas del
+// Excel de winrates). Se cargan una sola vez; después se editan en Panel → Resultados.
+try {
+  const pistas = JSON.parse(fs.readFileSync(path.join(__dirname, "pistas-datos.json"), "utf8"));
+  const content = readContent();
+  let n = 0;
+  for (const ed of Object.values(content.editions || {}))
+    for (const cat of ed.categorias || [])
+      if (cat.dato && pistas[cat.id] && !(cat.datoPodio && "pistas" in cat.datoPodio)) {
+        cat.datoPodio = { ganadores: [], segundos: [], terceros: [], ...(cat.datoPodio || {}), pistas: pistas[cat.id] };
+        n++;
+      }
+  if (n) { writeJSON(CONTENT_FILE, content); console.log(`📊 Estadísticas de premios por datos cargadas: ${n}`); }
+} catch (e) { console.warn("pistas datos:", e.message); }
+
 // --- app ---
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -355,6 +370,7 @@ app.get("/api/ballot/:token", (req, res) => {
     alreadyVoted: !!votes.ballots[voter.token],
     enviado: !!votes.ballots[voter.token],
     misVotos: votes.ballots[voter.token] || (votes.borradores || {})[voter.token] || {},
+    misComentarios: (votes.comentarios || {})[voter.token] || {},
     cerrada: votacionCerrada(votes, ed),
     cierre: cierreVotacion(ed),
     ceremonia: ed.ceremonyDate || "",
@@ -410,6 +426,26 @@ app.post("/api/ballot/:token/elegir", (req, res) => {
 });
 
 
+// comentario anónimo por categoría (todas, también las de datos): máx. 100 caracteres.
+// Se guarda apenas se escribe; vacío = se borra. Se revelan recién en la ceremonia.
+const MAX_COMENTARIO = 100;
+app.post("/api/ballot/:token/comentar", (req, res) => {
+  const votes = readJSON(VOTES_FILE, {});
+  const voter = (votes.voters || []).find((v) => v.token === req.params.token);
+  if (!voter) return res.status(404).json({ error: "Link inválido" });
+  const ctx = contextoVoto(voter, readContent());
+  if (votacionCerrada(votes, ctx.ed)) return res.status(403).json({ error: "La votación ya cerró 🐺" });
+  const cat = String((req.body && req.body.cat) || "");
+  if (!(ctx.ed.categorias || []).some((c) => c.id === cat)) return res.status(400).json({ error: "Categoría inválida" });
+  const texto = String((req.body && req.body.texto) || "").replace(/\s+/g, " ").trim();
+  if (texto.length > MAX_COMENTARIO) return res.status(400).json({ error: `Máximo ${MAX_COMENTARIO} caracteres` });
+  votes.comentarios = votes.comentarios || {};
+  const mios = (votes.comentarios[voter.token] = votes.comentarios[voter.token] || {});
+  if (texto) mios[cat] = texto; else delete mios[cat];
+  writeJSON(VOTES_FILE, votes);
+  res.json({ ok: true });
+});
+
 // ---------- ADMIN: votantes, lock, resultados ----------
 app.get("/api/admin/state", requireAdmin, (req, res) => {
   const votes = readJSON(VOTES_FILE, {});
@@ -444,7 +480,7 @@ app.post("/api/admin/voters", requireAdmin, (req, res) => {
 // (para probar y después dejar todo en cero antes de mandar los links reales)
 app.post("/api/admin/reset-votos", requireAdmin, (req, res) => {
   const votes = readJSON(VOTES_FILE, {});
-  votes.voters = []; votes.ballots = {}; votes.borradores = {}; votes.locked = true;
+  votes.voters = []; votes.ballots = {}; votes.borradores = {}; votes.comentarios = {}; votes.locked = true;
   writeJSON(VOTES_FILE, votes);
   res.json({ ok: true });
 });
@@ -643,20 +679,30 @@ app.get("/api/premios", (req, res) => {
     ...(cat.dato ? { dato: true } : {}),
   });
   const votados = computeResults(demo ? votes.demo.ballots : undefined);
+  // comentarios anónimos de cada categoría, mezclados (en modo prueba: de ejemplo)
+  const DEMO_COM = ["Se lo merecía hace años", "Ni lo dudé, fue el más claro de todos", "Polémico pero justo",
+    "Este año la rompió", "Que alguien le avise que lo votamos", "Sin palabras", "El grupo habló", "Merecidísimo 🐺"];
+  const mezclar = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+  const comentariosDe = (catId) => demo
+    ? mezclar(DEMO_COM).slice(0, 5 + Math.floor(Math.random() * 4))
+    : mezclar(Object.values(votes.comentarios || {}).map((c) => c[catId]).filter(Boolean));
   const premios = [];
   for (const cat of ed.categorias || []) {
     if (cat.dato) {
       // premio por DATOS: el podio lo carga el organizador (Panel → Resultados); sin podio, no sale
       const d = cat.datoPodio || {};
+      const pistas = (d.pistas || []).filter((x) => String(x).trim());
       // tabla opcional (ranking completo con el desempate marcado): agrega una pantalla tras el podio
       if ((d.ganadores || []).length) premios.push({
         ...podio(cat, d.ganadores, d.segundos || [], d.terceros || []),
         ...(Array.isArray(d.tabla) && d.tabla.length ? { tabla: d.tabla, tablaNota: d.tablaNota || "" } : {}),
+        ...(pistas.length ? { pistas } : {}),
+        comentarios: comentariosDe(cat.id),
       });
       continue;
     }
     const r = votados.find((x) => x.id === cat.id);
-    if (r) premios.push(podio(cat, r.primeroIds, r.segundoIds, r.terceroIds, r.votos));
+    if (r) premios.push({ ...podio(cat, r.primeroIds, r.segundoIds, r.terceroIds, r.votos), comentarios: comentariosDe(cat.id) });
   }
   // Orden del panel, pero el premio mayor SIEMPRE cierra la ceremonia:
   // la presentación arma el palmarés en el anteúltimo y el final en el último.
