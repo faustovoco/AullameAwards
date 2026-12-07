@@ -75,7 +75,20 @@ async function premiosSinGanadores() {
   })).sort((a, b) => (a.mayor ? 1 : 0) - (b.mayor ? 1 : 0));
   const oculto = { nombre: "???", apodo: "Se revela en la ceremonia", foto: "", cancion: "", cancionInicio: 0 };
   // los integrantes (para los nombres de la tabla de El Choto) + los "???" de los ganadores
-  const miembros = Object.fromEntries((content.members || []).map((m) => [m.id, { nombre: m.nombre, apodo: "", foto: m.foto || "", cancion: "", cancionInicio: 0 }]));
+  // con sus canciones: en la vista previa cada premio suena con la canción de alguien al azar
+  // (no revela nada: el ganador sigue siendo "???"); los premios por datos usan la del ganador real
+  const miembros = Object.fromEntries((content.members || []).map((m) => [m.id, {
+    nombre: m.nombre, apodo: "", foto: m.foto || "",
+    cancion: m.cancion || "", cancionInicio: Number(m.cancionInicio) || 0,
+    cancionFin: Number(m.cancionFin) || 0, cancionNombre: m.cancionNombre || "",
+  }]));
+  const conCancion = (content.members || []).filter((m) => m.cancion).map((m) => m.id);
+  let mazo = [];
+  for (const p of premios) {
+    if (p.ganador !== SECRETO || !conCancion.length) continue;
+    if (!mazo.length) mazo = conCancion.slice().sort(() => Math.random() - 0.5); // todas antes de repetir
+    p.cancionDe = mazo.pop();
+  }
   Object.assign(miembros, { [SECRETO]: oculto, [SECRETO + "2"]: oculto, [SECRETO + "3"]: oculto });
   // empates en los premios por datos ("m1+m2" → "Neus & Chorb")
   const joinNames = (n) => n.length <= 1 ? (n[0] || "—") : n.slice(0, -1).join(", ") + " & " + n[n.length - 1];
