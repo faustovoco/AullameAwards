@@ -65,12 +65,13 @@ if(t<SONG_SECS)requestAnimationFrame(f);else{a.pause();song=null;songKey=null;bg
 }else if(p.t!=='segundo'&&p.t!=='final'){stopSong();}};
 function ids(arr,key){return(arr&&arr.length)?arr:(key?String(key).split('+').filter(Boolean):[]);}
 function joinN(n){return n.length<=1?(n[0]||''):n.slice(0,-1).join(', ')+' & '+n[n.length-1];}
-window.__aullameParcial=function(premio,m,n){
+window.__aullameParcial=function(premio,m,n,datos){
 var T=((premio&&premio.tabla)||[]).slice().sort(function(a,b){return b.pos-a.pos;});n=n||3;
-return{parcialFilas:T.map(function(r,k){var ver=k<n;return{pos:k+1,
-nombre:ver?m(r.id).nombre:'???',dias:ver?(r.dias||''):'·',p:ver?r.p:'·',v:ver?r.v:'·',wr:ver?r.wr:'·',adj:ver?r.adj:'·',
-color:ver?'#ece7db':'#6f8583',op:ver?'1':'.45',anim:(ver&&k===n-1)?'aw-up .6s both':'none'};}),
-parcialNota:T.length-n>0?(T.length-n===2?'Quedan el último y el anteúltimo…':'Quedan '+(T.length-n)+' por conocer…'):''};};
+return{parcialFilas:T.map(function(r,k){var ver=k<n,num=ver||datos;return{pos:k+1,
+nombre:ver?m(r.id).nombre:'???',dias:num?(r.dias||''):'·',p:num?r.p:'·',v:num?r.v:'·',wr:num?r.wr:'·',adj:num?r.adj:'·',
+color:ver?'#ece7db':(datos?'#e8c874':'#6f8583'),op:num?'1':'.45',
+anim:(ver&&!datos&&k===n-1)?'aw-up .6s both':((!ver&&datos)?'aw-up .7s both '+(0.2+(k-n)*0.5).toFixed(2)+'s':'none')};}),
+parcialNota:datos?'Ya están los números… ¿quién es quién?':(T.length-n>0?(T.length-n===2?'Quedan el último y el anteúltimo…':'Quedan '+(T.length-n)+' por conocer…'):'')};};
 window.__aullameVals=function(premio,m){
 var G=premio?ids(premio.ganadores,premio.ganador):[],S=premio?ids(premio.segundos,premio.segundo):[],T=premio?ids(premio.terceros,premio.tercero):[];
 var big={1:470,2:380,3:310}[G.length]||250;
@@ -127,10 +128,13 @@ const enc = (s) => s.split('"').join('\\"').split("\n").join("\\n").split("</").
 // Cambios de estructura (texto normal; se codifican con enc):
 const TPL_PATCHES = [
   // migraciones desde parches anteriores (si no están, se saltean)
+  { optional: true, find: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); if (p.tabla && p.tabla.length > 4) for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });`,
+    replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
+  { optional: true, find: `...(window.__aullameParcial ? window.__aullameParcial(premio, m, paso.n) : {}),`, replace: `...(window.__aullameParcial ? window.__aullameParcial(premio, m, paso.n, paso.datos) : {}),` },
   { optional: true, find: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });`,
-    replace: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); if (p.tabla && p.tabla.length > 4) for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
+    replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
   { optional: true, find: `pasos.push({ t: "placa", i }, { t: "suspenso", i }, { t: "ganador", i });`,
-    replace: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); if (p.tabla && p.tabla.length > 4) for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
+    replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
   { optional: true, find: `if (p.mayor) pasos.push({ t: "segundo", i }, { t: "final", i });`,
     replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(p.comentarios && p.comentarios.length ? [{ t: "comentarios", i }] : []), { t: "final", i });` },
   { optional: true, find: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i });`,
@@ -140,7 +144,7 @@ const TPL_PATCHES = [
   { find: 'if (e.key === "ArrowLeft") {', replace: 'if (e.key === "ArrowLeft" || e.key === "Backspace" || e.key === "PageUp") {' },
   // no hay ternados: placa → suspenso → ganador → podio (el mayor, además, cierra con su final)
   { find: `pasos.push({ t: "placa", i }, { t: "nominados", i }, { t: "suspenso", i }, { t: "ganador", i });`,
-    replace: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); if (p.tabla && p.tabla.length > 4) for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
+    replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
   { find: `if (p.mayor) pasos.push({ t: "final", i });`,
     replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(p.comentarios && p.comentarios.length ? [{ t: "comentarios", i }] : []), { t: "final", i });` },
   // premios con tabla (ej: El Choto): pantalla extra con el ranking completo tras el podio
@@ -149,7 +153,7 @@ const TPL_PATCHES = [
   { find: `esCierre: t === "cierre",`,
     replace: `esCierre: t === "cierre", esTabla: t === "tabla",` },
   { find: `esTabla: t === "tabla",`, replace: `esTabla: t === "tabla", esPistas: t === "pistas", esComentarios: t === "comentarios",` },
-  { find: `esComentarios: t === "comentarios",`, replace: `esComentarios: t === "comentarios", esTablaParcial: t === "tablaParcial", ...(window.__aullameParcial ? window.__aullameParcial(premio, m, paso.n) : {}),` },
+  { find: `esComentarios: t === "comentarios",`, replace: `esComentarios: t === "comentarios", esTablaParcial: t === "tablaParcial", ...(window.__aullameParcial ? window.__aullameParcial(premio, m, paso.n, paso.datos) : {}),` },
   // valores extra para las plantillas (fotos de todos los empatados, tercer puesto, títulos)
   { find: `ganadorSlot: premio ? "foto-" + premio.ganador : "",`,
     replace: `...(window.__aullameVals ? window.__aullameVals(premio, m) : {}), ganadorSlot: premio ? "foto-" + premio.ganador : "",` },
