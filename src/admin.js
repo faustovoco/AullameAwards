@@ -547,8 +547,8 @@ async function tabResultados(main) {
             <div class="adm-dato__row"><span class="adm-dato__lab">${lab}</span>
               ${state.content.members.map((m) => `<label class="adm-check2"><input type="checkbox" data-dk="${k}" data-pm="${m.id}" ${((cat.datoPodio || {})[k] || []).includes(m.id) ? "checked" : ""}/> ${H(m.nombre)}</label>`).join("")}
             </div>`).join("")}
-          <label class="adm-dato__pistas"><span class="adm-dato__lab">📈 Estadísticas antes del ganador <em>(una por línea, sin nombrarlo)</em></span>
-            <textarea data-pistas rows="4" placeholder="Con 34% de winrate&#10;Habiendo ganado 4 Catanes y 8 Bazas&#10;Con una diferencia de 3 puntos sobre el segundo">${H(((cat.datoPodio || {}).pistas || []).join("\n"))}</textarea>
+          <label class="adm-dato__pistas"><span class="adm-dato__lab">📈 Estadísticas antes del ganador <em>(una por línea. Comparación: <b>dato | 1° | 2°</b> · títulos: <b>Puesto | 1° puesto | 2° puesto</b> · sin | es una frase suelta)</em></span>
+            <textarea data-pistas rows="6" placeholder="Puesto | 1° puesto | 2° puesto&#10;Winrate | 34% | 29%&#10;Victorias | 21 | 16&#10;El ganador se llevó 4 Catanes y 8 Bazas">${H(((cat.datoPodio || {}).pistas || []).join("\n"))}</textarea>
           </label>
         </div>`).join("") || `<p class="adm-muted">No hay premios marcados como "Dato".</p>`}
       ${datos.length ? `<button class="adm-save" id="save-datos">💾 Guardar podios y estadísticas</button>` : ""}

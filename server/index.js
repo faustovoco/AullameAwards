@@ -82,15 +82,22 @@ try {
 // Estadísticas que se muestran ANTES del ganador en los premios por datos (sacadas del
 // Excel de winrates). Se cargan una sola vez; después se editan en Panel → Resultados.
 try {
-  const pistas = JSON.parse(fs.readFileSync(path.join(__dirname, "pistas-datos.json"), "utf8"));
+  const arch = JSON.parse(fs.readFileSync(path.join(__dirname, "pistas-datos.json"), "utf8"));
+  const pistas = arch.actual || {};
+  const igual = (x, y) => JSON.stringify(x) === JSON.stringify(y);
   const content = readContent();
   let n = 0;
   for (const ed of Object.values(content.editions || {}))
-    for (const cat of ed.categorias || [])
-      if (cat.dato && pistas[cat.id] && !(cat.datoPodio && "pistas" in cat.datoPodio)) {
+    for (const cat of ed.categorias || []) {
+      if (!cat.dato || !pistas[cat.id]) continue;
+      const ya = cat.datoPodio && cat.datoPodio.pistas;
+      // se cargan si no hay, o si siguen siendo las de una versión anterior (sin editar)
+      const vieja = !ya || (arch.anteriores || []).some((v) => igual(v[cat.id], ya));
+      if (vieja && !igual(ya, pistas[cat.id])) {
         cat.datoPodio = { ganadores: [], segundos: [], terceros: [], ...(cat.datoPodio || {}), pistas: pistas[cat.id] };
         n++;
       }
+    }
   if (n) { writeJSON(CONTENT_FILE, content); console.log(`📊 Estadísticas de premios por datos cargadas: ${n}`); }
 } catch (e) { console.warn("pistas datos:", e.message); }
 

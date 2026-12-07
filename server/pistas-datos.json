@@ -1,20 +1,52 @@
 {
-  "c6": [
-    "Con 31,3% de winrate: el mejor del grupo",
-    "21 victorias en 67 partidas, más que nadie",
-    "Habiendo ganado 5 Catanes, 4 Códigos Secretos y 4 Coincidencias",
-    "Con 1,2 puntos de ventaja sobre el segundo puesto"
-  ],
-  "c7": [
-    "Con 14% de winrate: el más bajo del grupo",
-    "Apenas 8 victorias en 57 partidas",
-    "Presente en 46 de las 49 juntadas: oportunidades no le faltaron",
-    "A 1,6 puntos de distancia del anteúltimo"
-  ],
-  "cg3e5t": [
-    "Presente en 48 de las 49 juntadas: el 98% del año",
-    "Faltó una sola vez en todo el año",
-    "72 partidas jugadas, más que nadie",
-    "Le sacó apenas una juntada de diferencia al segundo puesto"
+  "_formato": "Una fila por línea. Con | es una fila de la comparación (dato | 1° | 2°); la fila 'Puesto | …' cambia los títulos de las columnas. Sin | es una frase suelta.",
+  "actual": {
+    "c6": [
+      "Puesto | 1° puesto | 2° puesto",
+      "Winrate | 31,3% | 29,6%",
+      "WR% ajustado | 27,9% | 26,7%",
+      "Victorias | 21 | 16",
+      "Partidas jugadas | 67 | 54",
+      "Juntadas | 46 | 35",
+      "El ganador se llevó 5 Catanes, 4 Códigos Secretos y 4 Coincidencias"
+    ],
+    "c7": [
+      "Puesto | Último | Anteúltimo",
+      "Winrate | 14,0% | 16,7%",
+      "WR% ajustado | 19,3% | 20,9%",
+      "Victorias | 8 | 8",
+      "Partidas jugadas | 57 | 48",
+      "Juntadas | 46 | 35"
+    ],
+    "cg3e5t": [
+      "Puesto | 1° puesto | 2° puesto",
+      "Juntadas | 48 de 49 | 47 de 49",
+      "Asistencia | 98% | 96%",
+      "Faltas | 1 | 2",
+      "Partidas jugadas | 72 | 62",
+      "Le sacó una sola juntada de diferencia"
+    ]
+  },
+  "anteriores": [
+    {
+      "c6": [
+        "Con 31,3% de winrate: el mejor del grupo",
+        "21 victorias en 67 partidas, más que nadie",
+        "Habiendo ganado 5 Catanes, 4 Códigos Secretos y 4 Coincidencias",
+        "Con 1,2 puntos de ventaja sobre el segundo puesto"
+      ],
+      "c7": [
+        "Con 14% de winrate: el más bajo del grupo",
+        "Apenas 8 victorias en 57 partidas",
+        "Presente en 46 de las 49 juntadas: oportunidades no le faltaron",
+        "A 1,6 puntos de distancia del anteúltimo"
+      ],
+      "cg3e5t": [
+        "Presente en 48 de las 49 juntadas: el 98% del año",
+        "Faltó una sola vez en todo el año",
+        "72 partidas jugadas, más que nadie",
+        "Le sacó apenas una juntada de diferencia al segundo puesto"
+      ]
+    }
   ]
 }

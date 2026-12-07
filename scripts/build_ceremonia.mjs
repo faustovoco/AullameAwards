@@ -65,15 +65,28 @@ if(t<SONG_SECS)requestAnimationFrame(f);else{a.pause();song=null;songKey=null;bg
 }else if(p.t!=='segundo'&&p.t!=='final'){stopSong();}};
 function ids(arr,key){return(arr&&arr.length)?arr:(key?String(key).split('+').filter(Boolean):[]);}
 function joinN(n){return n.length<=1?(n[0]||''):n.slice(0,-1).join(', ')+' & '+n[n.length-1];}
+window.__aullameParcial=function(premio,m,n){
+var T=((premio&&premio.tabla)||[]).slice().sort(function(a,b){return b.pos-a.pos;});n=n||3;
+return{parcialFilas:T.map(function(r,k){var ver=k<n;return{pos:k+1,
+nombre:ver?m(r.id).nombre:'???',dias:ver?(r.dias||''):'·',p:ver?r.p:'·',v:ver?r.v:'·',wr:ver?r.wr:'·',adj:ver?r.adj:'·',
+color:ver?'#ece7db':'#6f8583',op:ver?'1':'.45',anim:(ver&&k===n-1)?'aw-up .6s both':'none'};}),
+parcialNota:T.length-n>0?(T.length-n===2?'Quedan el último y el anteúltimo…':'Quedan '+(T.length-n)+' por conocer…'):''};};
 window.__aullameVals=function(premio,m){
 var G=premio?ids(premio.ganadores,premio.ganador):[],S=premio?ids(premio.segundos,premio.segundo):[],T=premio?ids(premio.terceros,premio.tercero):[];
 var big={1:470,2:380,3:310}[G.length]||250;
 var u=Math.min(330,Math.floor(1300/Math.max(1,G.length+0.72*S.length+0.58*T.length)));
 function fotos(list,size,podio,d0){return list.map(function(id,k){return{slotId:'foto-'+id,nombre:m(id).nombre,size:size+'px',podio:podio+'px',delay:(d0+k*0.15).toFixed(2)+'s'};});}
 function vt(list){var V=premio&&premio.votos;if(!V||!list.length)return'';var n=V[list[0]];if(n==null)return'';return n+(n===1?' voto':' votos');}
+// estadísticas: "dato | 1° | 2°" = fila de la comparación ("Puesto | …" = títulos); sin | = frase
+var comp={cols:['1° puesto','2° puesto'],filas:[],frases:[]};
+((premio&&premio.pistas)||[]).forEach(function(l){var c=String(l).split('|').map(function(x){return x.trim();});
+if(c.length<2){comp.frases.push(String(l));return;}
+if(/^(puesto|#)$/i.test(c[0])){comp.cols=[c[1]||'',c[2]||''];return;}comp.filas.push(c);});
 var ROT=['-1.3deg','.9deg','-.5deg','1.2deg','.6deg','-1deg','1.1deg','-.7deg'],DX=['0px','22px','-14px','10px','-18px','6px','16px','-8px'];
 return{
-pistasLista:((premio&&premio.pistas)||[]).map(function(t,k){return{texto:t,delay:(0.6+k*1.5).toFixed(2)+'s'};}),
+hayComparacion:comp.filas.length>0,compCol1:comp.cols[0],compCol2:comp.cols[1],
+comparacionFilas:comp.filas.map(function(r,k){return{dato:r[0],v1:r[1]||'',v2:r[2]||'',delay:(0.5+k*0.35).toFixed(2)+'s'};}),
+pistasLista:comp.frases.map(function(t,k){return{texto:t,delay:(0.8+comp.filas.length*0.35+k*1.2).toFixed(2)+'s'};}),
 comentariosLista:((premio&&premio.comentarios)||[]).slice(0,8).map(function(t,k){return{texto:t,rot:ROT[k],dx:DX[k],delay:(0.3+k*0.18).toFixed(2)+'s'};}),
 votos1:vt(G),votos2:vt(S),votos3:vt(T),
 ganadoresFotos:fotos(G,big,u,0.1),
@@ -113,8 +126,10 @@ const enc = (s) => s.split('"').join('\\"').split("\n").join("\\n").split("</").
 // Cambios de estructura (texto normal; se codifican con enc):
 const TPL_PATCHES = [
   // migraciones desde parches anteriores (si no están, se saltean)
+  { optional: true, find: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });`,
+    replace: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); if (p.tabla && p.tabla.length > 4) for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
   { optional: true, find: `pasos.push({ t: "placa", i }, { t: "suspenso", i }, { t: "ganador", i });`,
-    replace: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
+    replace: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); if (p.tabla && p.tabla.length > 4) for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
   { optional: true, find: `if (p.mayor) pasos.push({ t: "segundo", i }, { t: "final", i });`,
     replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(p.comentarios && p.comentarios.length ? [{ t: "comentarios", i }] : []), { t: "final", i });` },
   { optional: true, find: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i });`,
@@ -124,15 +139,16 @@ const TPL_PATCHES = [
   { find: 'if (e.key === "ArrowLeft") {', replace: 'if (e.key === "ArrowLeft" || e.key === "Backspace" || e.key === "PageUp") {' },
   // no hay ternados: placa → suspenso → ganador → podio (el mayor, además, cierra con su final)
   { find: `pasos.push({ t: "placa", i }, { t: "nominados", i }, { t: "suspenso", i }, { t: "ganador", i });`,
-    replace: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
+    replace: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); if (p.tabla && p.tabla.length > 4) for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
   { find: `if (p.mayor) pasos.push({ t: "final", i });`,
     replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(p.comentarios && p.comentarios.length ? [{ t: "comentarios", i }] : []), { t: "final", i });` },
   // premios con tabla (ej: El Choto): pantalla extra con el ranking completo tras el podio
   { find: `else pasos.push({ t: "segundo", i });`,
     replace: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i }); if (!p.mayor && p.comentarios && p.comentarios.length) pasos.push({ t: "comentarios", i });` },
-  { find: `esTabla: t === "tabla",`, replace: `esTabla: t === "tabla", esPistas: t === "pistas", esComentarios: t === "comentarios",` },
   { find: `esCierre: t === "cierre",`,
     replace: `esCierre: t === "cierre", esTabla: t === "tabla",` },
+  { find: `esTabla: t === "tabla",`, replace: `esTabla: t === "tabla", esPistas: t === "pistas", esComentarios: t === "comentarios",` },
+  { find: `esComentarios: t === "comentarios",`, replace: `esComentarios: t === "comentarios", esTablaParcial: t === "tablaParcial", ...(window.__aullameParcial ? window.__aullameParcial(premio, m, paso.n) : {}),` },
   // valores extra para las plantillas (fotos de todos los empatados, tercer puesto, títulos)
   { find: `ganadorSlot: premio ? "foto-" + premio.ganador : "",`,
     replace: `...(window.__aullameVals ? window.__aullameVals(premio, m) : {}), ganadorSlot: premio ? "foto-" + premio.ganador : "",` },
@@ -253,8 +269,24 @@ const PISTAS = `<sc-if value="{{ esPistas }}" hint-placeholder-val="{{ true }}">
       <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 56px; padding: 0 180px;">
         <div style="display: flex; flex-direction: column; gap: 14px; align-items: center;">
           <div style="font-size: 24px; letter-spacing: .42em; text-transform: uppercase; color: #2fd0c4;">{{ premioNombre }} · los números</div>
-          <h3 style="font-family: var(--font-heading); font-weight: 400; font-size: 76px; line-height: 1; margin: 0;">Antes de conocer al ganador…</h3>
+          <h3 style="font-family: var(--font-heading); font-weight: 400; font-size: 72px; line-height: 1; margin: 0;">Antes de conocer al ganador…</h3>
         </div>
+        <sc-if value="{{ hayComparacion }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; width: 1150px;">
+            <div style="display: grid; grid-template-columns: 1.2fr 1fr 1fr; padding: 0 26px 14px; border-bottom: 1px solid rgba(233, 200, 116, .45);">
+              <div></div>
+              <div style="font-size: 24px; letter-spacing: .28em; text-transform: uppercase; text-align: center; color: #e8c874;">{{ compCol1 }}</div>
+              <div style="font-size: 24px; letter-spacing: .28em; text-transform: uppercase; text-align: center; color: #8fa09e;">{{ compCol2 }}</div>
+            </div>
+            <sc-for list="{{ comparacionFilas }}" as="r" hint-placeholder-count="5">
+              <div style="display: grid; grid-template-columns: 1.2fr 1fr 1fr; align-items: center; padding: 14px 26px; border-bottom: 1px solid rgba(233, 200, 116, .14); animation: aw-up .7s both; animation-delay: {{ r.delay }};">
+                <div style="font-size: 30px; color: #8fa09e;">{{ r.dato }}</div>
+                <div style="font-family: var(--font-heading); font-size: 56px; line-height: 1; text-align: center; color: #e8c874;">{{ r.v1 }}</div>
+                <div style="font-family: var(--font-heading); font-size: 56px; line-height: 1; text-align: center; color: #ece7db;">{{ r.v2 }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
         <div style="display: flex; flex-direction: column; gap: 30px; align-items: center;">
           <sc-for list="{{ pistasLista }}" as="p" hint-placeholder-count="4">
             <div style="display: flex; align-items: center; gap: 30px; animation: aw-up .9s both; animation-delay: {{ p.delay }};">
@@ -272,7 +304,7 @@ const COMENT = `<sc-if value="{{ esComentarios }}" hint-placeholder-val="{{ true
       <div style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 46px; padding: 0 170px 30px;">
         <div style="display: flex; flex-direction: column; gap: 12px; align-items: center;">
           <div style="font-size: 22px; letter-spacing: .42em; text-transform: uppercase; color: #2fd0c4;">{{ premioNombre }}</div>
-          <h3 style="font-family: var(--font-heading); font-weight: 400; font-style: italic; font-size: 66px; line-height: 1; margin: 0;">Lo que dijo la manada</h3>
+          <h3 style="font-family: var(--font-heading); font-weight: 400; font-style: italic; font-size: 66px; line-height: 1; margin: 0;">Comentarios que dejaron</h3>
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; column-gap: 76px; row-gap: 34px; align-items: center;">
           <sc-for list="{{ comentariosLista }}" as="c" hint-placeholder-count="8">
@@ -281,6 +313,39 @@ const COMENT = `<sc-if value="{{ esComentarios }}" hint-placeholder-val="{{ true
             </div>
           </sc-for>
         </div>
+      </div>
+    </sc-if>
+
+    `;
+
+// El Choto: antes del ganador, la tabla se revela fila por fila del mejor al peor.
+// Arranca con los 3 mejores; los que faltan se ven como "???". Cuando solo quedan
+// el último y el anteúltimo, el siguiente clic pasa a la cuenta regresiva.
+const PARCIAL_START = `<sc-if value="{{ esTablaParcial }}"`;
+const pcell = (extra) => `font-size: 28px; text-align: center; padding: 4px 0;${extra}`;
+const PARCIAL = `<sc-if value="{{ esTablaParcial }}" hint-placeholder-val="{{ true }}">
+      <div style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 0 200px 60px;">
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="font-size: 22px; letter-spacing: .42em; text-transform: uppercase; color: #2fd0c4;">{{ premioNombre }} · la tabla</div>
+          <h3 style="font-family: var(--font-heading); font-weight: 400; font-size: 56px; line-height: 1; margin: 0;">Del mejor… al peor</h3>
+        </div>
+        <div style="display: flex; flex-direction: column;">
+          <div style="display: grid; grid-template-columns: 64px 1fr 140px 130px 130px 130px 170px; padding: 0 18px 10px; font-size: 18px; letter-spacing: .2em; text-transform: uppercase; color: #8fa09e; border-bottom: 1px solid rgba(233, 200, 116, .35);">
+            <div>#</div><div>Participante</div><div style="text-align: center;">Juntadas</div><div style="text-align: center;">Partidas</div><div style="text-align: center;">Victorias</div><div style="text-align: center;">WR%</div><div style="text-align: center; color: #e8c874;">Ajustado</div>
+          </div>
+          <sc-for list="{{ parcialFilas }}" as="r" hint-placeholder-count="8">
+            <div style="display: grid; grid-template-columns: 64px 1fr 140px 130px 130px 130px 170px; align-items: center; padding: 6px 18px; border-bottom: 1px solid rgba(233, 200, 116, .14); opacity: {{ r.op }}; animation: {{ r.anim }};">
+              <div style="font-family: var(--font-heading); font-size: 30px; color: #2fd0c4; font-feature-settings: 'tnum';">{{ r.pos }}</div>
+              <div style="font-family: var(--font-heading); font-size: 36px; line-height: 1.1; color: {{ r.color }};">{{ r.nombre }}</div>
+              <div style="${pcell(" color: #8fa09e;")}">{{ r.dias }}</div>
+              <div style="${pcell(" color: #8fa09e;")}">{{ r.p }}</div>
+              <div style="${pcell(" color: #ece7db;")}">{{ r.v }}</div>
+              <div style="${pcell(" color: #ece7db;")}">{{ r.wr }}</div>
+              <div style="${pcell(" color: #e8c874; font-weight: 700;")}">{{ r.adj }}</div>
+            </div>
+          </sc-for>
+        </div>
+        <p style="font-size: 24px; color: #e8c874; margin: 0; font-style: italic;">{{ parcialNota }}</p>
       </div>
     </sc-if>
 
@@ -355,6 +420,7 @@ function main() {
   // 1f) Estadísticas (premios por datos) y comentarios: antes de la tabla
   html = bloque(html, COMENT_START, COMENT, TABLA_START, "comentarios");
   html = bloque(html, PISTAS_START, PISTAS, COMENT_START, "estadísticas antes del ganador");
+  html = bloque(html, PARCIAL_START, PARCIAL, PISTAS_START, "tabla que se revela fila por fila");
 
   // 1d) Palmarés en dos columnas
   const ra = html.indexOf(enc(RECUENTO_START)), rb = html.indexOf(enc(RECUENTO_END));
