@@ -164,6 +164,7 @@
       if (fin) return; fin = true;
       ang = hasta % 360; estado = 2;
       pintarRueda(); pintarInfo(); campana(); destello();
+      setTimeout(function () { if (en && window.__aullameTocarDe) window.__aullameTocarDe(GANADOR); }, 250);
     }
     (function paso(now) {
       if (fin) return;
