@@ -48,7 +48,7 @@ function ajustarComentarios(){var g=document.querySelector('[data-aulcomgrid]');
 var fs=parseFloat(cs[0].style.fontSize)||30,n=0;
 function sobra(){return w.firstElementChild.offsetHeight+46+g.offsetHeight+30+140>w.clientHeight;}
 while(sobra()&&fs>13&&n++<30){fs-=1;for(var i=0;i<cs.length;i++)cs[i].style.fontSize=fs+'px';}}
-setInterval(function(){fill();verVotos();encuadrar();ajustarComentarios();},250);
+setInterval(function(){fill();verVotos();encuadrar();ajustarComentarios();if(window.__aullameRuleta)window.__aullameRuleta.tick();},250);
 var gPausa=false,BG_VOL=0.07,bg=new Audio('/presentacion/musica.mp3'),bgPausa=false,bgPend=false,bgFade=0;bg.loop=true;bg.volume=0;
 bg.addEventListener('loadedmetadata',function(){try{var t=parseFloat(sessionStorage.getItem('AULLAME_MUSICA_T'));if(t>0&&t<bg.duration)bg.currentTime=t;}catch(e){}});
 function bgFadeTo(v,ms,fin){var v0=bg.volume,t0=performance.now(),id=++bgFade;(function f(){if(id!==bgFade)return;var t=Math.min(1,(performance.now()-t0)/ms);bg.volume=Math.max(0,Math.min(1,v0+(v-v0)*t));if(t<1)requestAnimationFrame(f);else if(fin)fin();})();}
@@ -73,8 +73,10 @@ function npOcultar(){if(np){np.style.opacity=0;np.style.transform='translateY(10
 function stopSong(){npOcultar();if(!song)return;var a=song;song=null;songKey=null;bgSeguir();var v0=a.volume,t0=performance.now();
 (function f(){var t=(performance.now()-t0)/600;a.volume=Math.max(0,v0*(1-t));if(t<1)requestAnimationFrame(f);else a.pause();})();}
 var edS=document.createElement('script');edS.src='/ceremonia-edit.js';edS.onload=function(){window.__aullameEdit.precargar(fotosEdit());};(document.head||document.documentElement).appendChild(edS);
+var ruS=document.createElement('script');ruS.src='/ceremonia-ruleta.js';(document.head||document.documentElement).appendChild(ruS);
 function fotosEdit(){var M=window.AULLAME_MIEMBROS||{},o=[];Object.keys(M).forEach(function(k){if(/^m[0-9]+$/.test(k)&&M[k]&&M[k].foto)o.push(M[k].foto);});return o;}
 window.__aullamePaso=function(p,premio){
+if(window.__aullameRuleta)window.__aullameRuleta.paso(p.t==='ruleta');
 curI=p.i;
 // la pausa con G dura solo esa terna: al pasar a otro premio la música vuelve sola
 if(gPausa&&p.i!==gPausaI){gPausa=false;gFade(1,700);if(!song&&!bgPausa){if(bg.paused)bgTick();else bgFadeTo(BG_VOL,700);}}
@@ -163,6 +165,9 @@ const enc = (s) => s.split('"').join('\\"').split("\n").join("\\n").split("</").
 
 // Cambios de estructura (texto normal; se codifican con enc):
 const TPL_PATCHES = [
+  // ruleta del organizador 2027, antes del cierre
+  { find: `pasos.push({ t: "cierre" });`, replace: `pasos.push({ t: "ruleta" }); pasos.push({ t: "cierre" });` },
+  { find: `esPortada: t === "portada",`, replace: `esRuleta: t === "ruleta", esPortada: t === "portada",` },
   // comentarios en varias pantallas si no entran en una (paginado)
   { optional: true, find: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(p.comentarios && p.comentarios.length ? [{ t: "comentarios", i }] : []), { t: "final", i });`, replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(window.__aullameComPags ? window.__aullameComPags(p.comentarios) : (p.comentarios && p.comentarios.length ? [null] : [])).map((pag, k, all) => ({ t: "comentarios", i, pag: k, pags: all.length })), { t: "final", i });` },
   { optional: true, find: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i }); if (!p.mayor && p.comentarios && p.comentarios.length) pasos.push({ t: "comentarios", i });`, replace: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i }); if (!p.mayor) pasos.push(...(window.__aullameComPags ? window.__aullameComPags(p.comentarios) : (p.comentarios && p.comentarios.length ? [null] : [])).map((pag, k, all) => ({ t: "comentarios", i, pag: k, pags: all.length })));` },
@@ -411,6 +416,14 @@ const PARCIAL = `<sc-if value="{{ esTablaParcial }}" hint-placeholder-val="{{ tr
 
     `;
 
+// Ruleta del organizador del año que viene (la dibuja public/ceremonia-ruleta.js)
+const RULETA_START = `<sc-if value="{{ esRuleta }}"`;
+const RULETA = `<sc-if value="{{ esRuleta }}" hint-placeholder-val="{{ true }}">
+      <div data-aulruleta="1" style="position: absolute; inset: 0;"></div>
+    </sc-if>
+
+    `;
+
 // pone (o actualiza) un bloque que va justo antes de "antes"
 function bloque(html, inicio, contenido, antes, nombre) {
   if (html.includes(enc(contenido))) { console.log(`   = ya aplicado: ${nombre}`); return html; }
@@ -481,6 +494,7 @@ function main() {
   html = bloque(html, COMENT_START, COMENT, TABLA_START, "comentarios");
   html = bloque(html, PISTAS_START, PISTAS, COMENT_START, "estadísticas antes del ganador");
   html = bloque(html, PARCIAL_START, PARCIAL, PISTAS_START, "tabla que se revela fila por fila");
+  html = bloque(html, RULETA_START, RULETA, TABLA_BEFORE, "ruleta del organizador 2027");
 
   // 1d) Palmarés en dos columnas
   const ra = html.indexOf(enc(RECUENTO_START)), rb = html.indexOf(enc(RECUENTO_END));
