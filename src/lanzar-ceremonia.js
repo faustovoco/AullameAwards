@@ -48,18 +48,25 @@ async function premiosSinGanadores() {
   const ed = currentEdition(content);
   const cats = (ed && ed.categorias) || [];
   if (!cats.length) throw new Error("sin categorías");
+  // premios por DATOS: no son secretos (los carga el organizador), se ven con sus nombres reales
+  const real = (cat) => {
+    const d = cat.dato && cat.datoPodio;
+    if (!d || !(d.ganadores || []).length) return null;
+    const [g, s, t3] = [d.ganadores || [], d.segundos || [], d.terceros || []];
+    return { ganador: g.join("+"), segundo: s.join("+"), tercero: t3.join("+"), ganadores: g, segundos: s, terceros: t3, votos: null };
+  };
   const premios = cats.map((cat) => ({
     nombre: cat.nombre, desc: cat.descCeremonia || cat.desc || "", nominados: [],
     ganador: SECRETO, segundo: SECRETO + "2", tercero: SECRETO + "3",
     ganadores: [SECRETO], segundos: [SECRETO + "2"], terceros: [SECRETO + "3"],
     votos: { [SECRETO]: "?", [SECRETO + "2"]: "?", [SECRETO + "3"]: "?" },
+    ...(real(cat) || {}),
     cancionDe: "", nota: "",
     // los premios por datos muestran sus estadísticas; los comentarios siguen secretos
     ...(cat.dato && cat.datoPodio && (cat.datoPodio.pistas || []).length ? { pistas: cat.datoPodio.pistas } : {}),
-    // tabla (El Choto): se ve como en la ceremonia, con los números de todos; solo el
-    // nombre del último y el anteúltimo queda oculto
+    // tabla (El Choto): igual que en la ceremonia (antes del 3-2-1 oculta a los 2 últimos)
     ...(cat.dato && cat.datoPodio && (cat.datoPodio.tabla || []).length ? {
-      tabla: cat.datoPodio.tabla.map((r) => r.pos <= 2 ? { ...r, id: SECRETO } : r),
+      tabla: cat.datoPodio.tabla,
       tablaNota: "",
     } : {}),
     comentarios: Array(8).fill("🔒 Se revela en la ceremonia"),
@@ -69,6 +76,13 @@ async function premiosSinGanadores() {
   // los integrantes (para los nombres de la tabla de El Choto) + los "???" de los ganadores
   const miembros = Object.fromEntries((content.members || []).map((m) => [m.id, { nombre: m.nombre, apodo: "", foto: m.foto || "", cancion: "", cancionInicio: 0 }]));
   Object.assign(miembros, { [SECRETO]: oculto, [SECRETO + "2"]: oculto, [SECRETO + "3"]: oculto });
+  // empates en los premios por datos ("m1+m2" → "Neus & Chorb")
+  const joinNames = (n) => n.length <= 1 ? (n[0] || "—") : n.slice(0, -1).join(", ") + " & " + n[n.length - 1];
+  for (const p of premios) for (const key of [p.ganador, p.segundo, p.tercero])
+    if (key && key.includes("+") && !miembros[key]) {
+      const ids = key.split("+");
+      miembros[key] = { ...(miembros[ids[0]] || {}), nombre: joinNames(ids.map((id) => (miembros[id] || {}).nombre || id)), apodo: "¡Empate!" };
+    }
   sessionStorage.setItem("AULLAME_PREMIOS", JSON.stringify(premios));
   sessionStorage.setItem("AULLAME_MIEMBROS", JSON.stringify(miembros));
 }
