@@ -622,9 +622,6 @@ async function tabResultados(main) {
       ${emp.empates.length ? `<div class="adm-demo-res">${emp.empates.map((e) => `
         <div class="adm-demo-row"><span>${e.emoji} ${H(e.categoria)} ${e.mayor ? "⭐" : ""}</span><b>Empate entre ${e.empatados}</b></div>`).join("")}</div>`
         : `<p class="adm-muted">${emp.votaron ? "✅ No hay empates en el 1° puesto." : "Todavía no hay votos."}</p>`}
-      <h3 class="adm-sub">¿Todos ganan algo?</h3>
-      <p class="adm-muted">Cuenta los 1° puestos (votados y por datos; un empate cuenta como premio). Nunca dice quiénes.${emp.votaron < emp.total ? " Todavía faltan votos: puede cambiar." : ""}</p>
-      ${emp.votaron && emp.integrantes ? `<div class="adm-demo-res"><div class="adm-demo-row"><span>${emp.sinPremio ? "🫥 Integrantes sin ningún premio" : "🏆 Todos tienen al menos un premio"}</span><b>${emp.conPremio} de ${emp.integrantes} con premio${emp.sinPremio ? " · " + emp.sinPremio + " sin premio" : ""}</b></div></div>` : ""}
     </section>`;
 
   // podios de los premios por datos
