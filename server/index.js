@@ -703,9 +703,15 @@ app.get("/api/premios", (req, res) => {
   const DEMO_COM = ["Se lo merecía hace años", "Ni lo dudé, fue el más claro de todos", "Polémico pero justo",
     "Este año la rompió", "Que alguien le avise que lo votamos", "Sin palabras", "El grupo habló", "Merecidísimo 🐺"];
   const mezclar = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
-  const comentariosDe = (catId) => demo
-    ? mezclar(DEMO_COM).slice(0, 5 + Math.floor(Math.random() * 4))
-    : mezclar(Object.values(votes.comentarios || {}).map((c) => c[catId]).filter(Boolean));
+  // los de quienes votaron al ganador van primero y destacados (sin decir quién los escribió)
+  const comentariosDe = (catId, ganadoresIds = []) => {
+    if (demo) return mezclar(DEMO_COM).slice(0, 5 + Math.floor(Math.random() * 4)).map((texto, k) => ({ texto, destacado: k < 3 }));
+    const ballots = votes.ballots || {};
+    const lista = Object.entries(votes.comentarios || {})
+      .filter(([, c]) => c && c[catId])
+      .map(([token, c]) => ({ texto: c[catId], destacado: ganadoresIds.includes((ballots[token] || {})[catId]) }));
+    return [...mezclar(lista.filter((c) => c.destacado)), ...mezclar(lista.filter((c) => !c.destacado))];
+  };
   const premios = [];
   for (const cat of ed.categorias || []) {
     if (cat.dato) {
@@ -722,7 +728,7 @@ app.get("/api/premios", (req, res) => {
       continue;
     }
     const r = votados.find((x) => x.id === cat.id);
-    if (r) premios.push({ ...podio(cat, r.primeroIds, r.segundoIds, r.terceroIds, r.votos), comentarios: comentariosDe(cat.id) });
+    if (r) premios.push({ ...podio(cat, r.primeroIds, r.segundoIds, r.terceroIds, r.votos), comentarios: comentariosDe(cat.id, r.primeroIds) });
   }
   // Orden del panel, pero el premio mayor SIEMPRE cierra la ceremonia:
   // la presentación arma el palmarés en el anteúltimo y el final en el último.

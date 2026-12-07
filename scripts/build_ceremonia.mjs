@@ -111,7 +111,7 @@ hayComparacion:comp.filas.length>0,compCol1:comp.cols[0],compCol2:comp.cols[1],
 comparacionFilas:comp.filas.map(function(r,k){var oro=/ajustado/i.test(r[0]);return{dato:r[0],v1:r[1]||'',v2:r[2]||'',
 color:oro?'#e8c874':'#ece7db',labelColor:oro?'#e8c874':'#8fa09e',peso:oro?'700':'400',tam:oro?'64px':'48px',delay:(0.5+k*0.35).toFixed(2)+'s'};}),
 pistasLista:comp.frases.map(function(t,k){return{texto:t,delay:(0.8+comp.filas.length*0.35+k*1.2).toFixed(2)+'s'};}),
-comentariosLista:((premio&&premio.comentarios)||[]).slice(0,8).map(function(t,k){return{texto:t,rot:ROT[k],dx:DX[k],delay:(0.3+k*0.18).toFixed(2)+'s'};}),
+comentariosLista:((premio&&premio.comentarios)||[]).slice(0,8).map(function(t,k){var o=(t&&typeof t==='object')?t:{texto:t},d=!!o.destacado;return{texto:o.texto,rot:ROT[k],dx:DX[k],delay:(0.3+k*0.18).toFixed(2)+'s',caja:d?'border: 4px solid #f3d27a; background: rgba(232, 200, 116, .16); box-shadow: 0 0 46px rgba(243, 210, 122, .42), inset 0 0 22px rgba(243, 210, 122, .12); color: #fffaf0; font-weight: 600;':'border: 2px solid rgba(232, 200, 116, .42); background: rgba(10, 19, 21, .72); box-shadow: none; color: #bdb7ab;'};}),
 votos1:vt(G),votos2:vt(S),votos3:vt(T),
 ganadoresFotos:fotos(G,big,u,0.1),
 segundosFotos:fotos(S,0,Math.round(u*0.72),0.2),
@@ -349,7 +349,7 @@ const COMENT = `<sc-if value="{{ esComentarios }}" hint-placeholder-val="{{ true
         <div style="display: grid; grid-template-columns: 1fr 1fr; column-gap: 76px; row-gap: 34px; align-items: center;">
           <sc-for list="{{ comentariosLista }}" as="c" hint-placeholder-count="8">
             <div style="transform: rotate({{ c.rot }}) translateX({{ c.dx }});">
-              <div style="border: 3px solid #e8c874; padding: 24px 34px; min-height: 84px; display: flex; align-items: center; background: rgba(10, 19, 21, .72); box-shadow: 0 0 44px rgba(233, 200, 116, .08); font-size: 30px; line-height: 1.3; font-style: italic; color: #ece7db; animation: aw-up .6s both; animation-delay: {{ c.delay }};">“{{ c.texto }}”</div>
+              <div style="padding: 24px 34px; min-height: 84px; display: flex; align-items: center; font-size: 30px; line-height: 1.3; font-style: italic; animation: aw-up .6s both; animation-delay: {{ c.delay }}; {{ c.caja }}">“{{ c.texto }}”</div>
             </div>
           </sc-for>
         </div>
