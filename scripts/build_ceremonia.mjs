@@ -140,6 +140,9 @@ const enc = (s) => s.split('"').join('\\"').split("\n").join("\\n").split("</").
 
 // Cambios de estructura (texto normal; se codifican con enc):
 const TPL_PATCHES = [
+  // pantalla de cierre
+  { find: `both;">Se apaga el reflector`, replace: `both;">Se cierra el año 2026` },
+  { find: `Gracias por un año de anécdotas impresentables. Nos vemos en la III Edición.`, replace: `Gracias por un año increíble. Nos vemos en la III Edición, 2027.` },
   // pie de la pantalla final de ganadores
   { find: `(premio ? premio.nombre : "Palmarés")`, replace: `(premio ? premio.nombre : "Aullame Awards 2026")` },
   // sin la campanita (fanfarria) al salir el ganador: suena directo la canción de cada uno
