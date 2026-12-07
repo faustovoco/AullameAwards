@@ -46,8 +46,15 @@ function bgTick(){if(bgPausa||bgPend||!bg.paused)return;bgPend=true;bg.play().th
 function bgPausar(){bgPausa=true;bgFadeTo(0,500,function(){if(bgPausa)bg.pause();});}
 function bgSeguir(){bgPausa=false;bgTick();}
 setInterval(bgTick,400);window.__aullameBg=bg;
-var SONG_SECS=10,song=null,songKey=null;
-function stopSong(){if(!song)return;var a=song;song=null;songKey=null;bgSeguir();var v0=a.volume,t0=performance.now();
+var SONG_SECS=10,song=null,songKey=null,np=null;
+function npMostrar(txt){if(!txt)return;if(!np){np=document.createElement('div');np.id='aul-np';
+np.style.cssText='position:fixed;left:28px;bottom:26px;z-index:2147482000;display:flex;align-items:center;gap:12px;max-width:44vw;padding:10px 18px 10px 14px;border-radius:999px;background:rgba(8,12,13,.72);border:1px solid rgba(232,200,116,.35);color:#ece7db;font:15px/1.25 Georgia,serif;backdrop-filter:blur(6px);opacity:0;transform:translateY(10px);transition:opacity .6s,transform .6s;pointer-events:none';
+np.innerHTML='<span style="display:flex;gap:3px;align-items:flex-end;height:16px"><i></i><i></i><i></i></span><span style="display:flex;flex-direction:column;min-width:0"><b style="font:600 10px/1 sans-serif;letter-spacing:.22em;color:#e8c874;text-transform:uppercase;margin-bottom:4px">Sonando</b><span class="t" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span></span>';
+var st=document.createElement('style');st.textContent='#aul-np i{display:block;width:3px;background:#e8c874;border-radius:2px;animation:aulnp .9s ease-in-out infinite}#aul-np i:nth-child(2){animation-delay:.2s}#aul-np i:nth-child(3){animation-delay:.4s}@keyframes aulnp{0%,100%{height:4px}50%{height:16px}}';
+document.head.appendChild(st);document.body.appendChild(np);}
+np.querySelector('.t').textContent=txt;np.offsetWidth;np.style.opacity=1;np.style.transform='none';}
+function npOcultar(){if(np){np.style.opacity=0;np.style.transform='translateY(10px)';}}
+function stopSong(){npOcultar();if(!song)return;var a=song;song=null;songKey=null;bgSeguir();var v0=a.volume,t0=performance.now();
 (function f(){var t=(performance.now()-t0)/600;a.volume=Math.max(0,v0*(1-t));if(t<1)requestAnimationFrame(f);else a.pause();})();}
 var edS=document.createElement('script');edS.src='/ceremonia-edit.js';edS.onload=function(){window.__aullameEdit.precargar(fotosEdit());};(document.head||document.documentElement).appendChild(edS);
 function fotosEdit(){var M=window.AULLAME_MIEMBROS||{},o=[];Object.keys(M).forEach(function(k){if(/^m[0-9]+$/.test(k)&&M[k]&&M[k].foto)o.push(M[k].foto);});return o;}
@@ -61,11 +68,13 @@ var M=window.AULLAME_MIEMBROS||{},x=M[premio.cancionDe]||M[premio.ganador];
 if(!x||!x.cancion)return;
 var a=new Audio(x.cancion);song=a;songKey=p.i;a.volume=0;
 a.addEventListener('loadedmetadata',function(){if(song!==a)return;
-a.currentTime=Math.min(Number(x.cancionInicio)||0,Math.max(0,a.duration-1));
-setTimeout(function(){if(song!==a)return;bgPausar();a.play().catch(function(){});var t0=performance.now();
+var ini=Math.min(Number(x.cancionInicio)||0,Math.max(0,a.duration-1)),fin=Number(x.cancionFin);
+var dur=(fin>ini)?Math.min(fin,a.duration)-ini:SONG_SECS;dur=Math.max(3,dur);
+a.currentTime=ini;
+setTimeout(function(){if(song!==a)return;bgPausar();a.play().catch(function(){});npMostrar(x.cancionNombre||'');var t0=performance.now();
 (function f(){if(song!==a)return;var t=(performance.now()-t0)/1000;
-a.volume=Math.max(0,Math.min(1,t/0.8,(SONG_SECS-t)/1.5));
-if(t<SONG_SECS)requestAnimationFrame(f);else{a.pause();song=null;songKey=null;bgSeguir();}})();},1200);});
+a.volume=Math.max(0,Math.min(1,t/0.8,(dur-t)/1.5));
+if(t<dur)requestAnimationFrame(f);else{a.pause();song=null;songKey=null;npOcultar();bgSeguir();}})();},700);});
 }else if(p.t!=='segundo'&&p.t!=='final'){stopSong();}};
 function ids(arr,key){return(arr&&arr.length)?arr:(key?String(key).split('+').filter(Boolean):[]);}
 function joinN(n){return n.length<=1?(n[0]||''):n.slice(0,-1).join(', ')+' & '+n[n.length-1];}
@@ -131,6 +140,9 @@ const enc = (s) => s.split('"').join('\\"').split("\n").join("\\n").split("</").
 
 // Cambios de estructura (texto normal; se codifican con enc):
 const TPL_PATCHES = [
+  // sin la campanita (fanfarria) al salir el ganador: suena directo la canción de cada uno
+  { find: `this.fanfarria();
+      this.confeti();`, replace: `/* sin campanita */ this.confeti();` },
   // El Cooked: después del 3-2-1 corre el edit shitpost y recién ahí el ganador
   { optional: true, find: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }, { t: "ganador", i });`,
     replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }); if (p.shitpost) pasos.push({ t: "edit", i }); pasos.push({ t: "ganador", i });` },

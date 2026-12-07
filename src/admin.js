@@ -181,16 +181,16 @@ function tabGeneral(main) {
     card.querySelector("[data-upsong]").onclick = () => pickFiles(false, async (files) => {
       toast("⏳ Subiendo canción…");
       const [url] = await uploadFiles(files);
-      m.cancion = url; m.cancionNombre = files[0].name;
-      if (m.cancionInicio == null) m.cancionInicio = 0;
+      m.cancion = url; m.cancionNombre = files[0].name.replace(/.[a-z0-9]+$/i, "");
+      m.cancionInicio = 0; m.cancionFin = SONG_SECS;
       toast((await saveContent()).ok ? "✅ Canción guardada" : "❌ Error al guardar");
       renderApp();
     }, "audio/*");
-    const sp = card.querySelector("[data-songplay]");
-    if (sp) sp.onclick = () => playSongPreview(m.cancion, m.cancionInicio);
+    if (m.cancion) bindSong(card, m);
     const sd = card.querySelector("[data-songdel]");
     if (sd) sd.onclick = async () => {
-      m.cancion = ""; m.cancionNombre = ""; m.cancionInicio = 0;
+      if (!confirm("¿Quitar la canción de " + (m.nombre || "este integrante") + "?")) return;
+      m.cancion = ""; m.cancionNombre = ""; m.cancionInicio = 0; m.cancionFin = 0;
       await saveContent(); renderApp();
     };
   });
@@ -325,11 +325,21 @@ const memberRow = (m) => `
       <input data-f="apodo" placeholder="Apodo" value="${H(m.apodo)}" />
       <textarea data-f="desc" placeholder="Descripción">${H(m.desc)}</textarea>
       <div class="adm-song ${m.cancion ? "has" : ""}">
-        <span class="adm-song__name" title="${H(m.cancionNombre || "")}">🎵 ${m.cancion ? H(m.cancionNombre || "Canción cargada") : "Sin canción (suena al ganar un premio)"}</span>
         ${m.cancion ? `
-          <label class="adm-song__start">Empieza en <input data-f="cancionInicio" type="number" min="0" step="1" value="${H(m.cancionInicio || 0)}" /> seg</label>
-          <button class="adm-up" data-songplay>▶ Probar 10s</button>
-          <button class="adm-del" data-songdel title="Quitar canción">✕</button>` : ""}
+          <div class="adm-song__head">🎵 <input class="adm-song__title" data-songname placeholder="Nombre que se ve en la ceremonia" value="${H(m.cancionNombre || "")}" />
+            <button class="adm-del" data-songdel title="Quitar canción">✕</button></div>
+          <audio class="adm-song__player" data-songaudio controls preload="metadata" src="${H(m.cancion)}"></audio>
+          <div class="adm-song__range" data-songrange>
+            <div class="adm-song__track"><div class="adm-song__sel" data-songsel></div></div>
+            <input type="range" data-r="ini" min="0" max="600" step="0.5" value="${H(m.cancionInicio || 0)}" aria-label="Inicio" />
+            <input type="range" data-r="fin" min="0" max="600" step="0.5" value="${H(songFin(m))}" aria-label="Final" />
+          </div>
+          <div class="adm-song__ctrl">
+            <span class="adm-song__info" data-songinfo></span>
+            <button class="adm-up" data-mark="ini" title="Usa el punto donde está el reproductor">⏱ Inicio acá</button>
+            <button class="adm-up" data-mark="fin" title="Usa el punto donde está el reproductor">⏱ Final acá</button>
+            <button class="adm-up adm-up--gold" data-songplay>▶ Probar tramo</button>
+          </div>` : `<span class="adm-song__name">🎵 Sin canción (suena al ganar un premio)</span>`}
       </div>
     </div>
     <div class="adm-card__actions">
@@ -342,8 +352,47 @@ const memberRow = (m) => `
 // reproduce un tramo de SONG_SECS segundos con fade in/out (mismo efecto que en la ceremonia)
 const SONG_SECS = 10;
 let previewAudio = null;
-function playSongPreview(src, start) {
+const songFin = (m) => (Number(m.cancionFin) > (Number(m.cancionInicio) || 0) ? Number(m.cancionFin) : (Number(m.cancionInicio) || 0) + SONG_SECS);
+const mmss = (t) => { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
+
+// selector de tramo: dos manijas sobre la duración de la canción, autoguardado
+function bindSong(card, m) {
+  const audio = card.querySelector("[data-songaudio]");
+  const ri = card.querySelector('[data-r="ini"]'), rf = card.querySelector('[data-r="fin"]');
+  const sel = card.querySelector("[data-songsel]"), info = card.querySelector("[data-songinfo]");
+  let dur = 0, t = 0;
+  const pinta = () => {
+    const max = dur || Number(ri.max) || 1;
+    const a = Number(ri.value), b = Number(rf.value);
+    sel.style.left = (a / max) * 100 + "%"; sel.style.width = Math.max(0, (b - a) / max) * 100 + "%";
+    info.textContent = "Empieza " + mmss(a) + " · termina " + mmss(b) + " · suena " + Math.round(b - a) + " s";
+  };
+  const guardar = () => { clearTimeout(t); t = setTimeout(async () => toast((await saveContent()).ok ? "✅ Tramo guardado" : "❌ Error al guardar"), 700); };
+  const set = (cual, v) => {
+    v = Math.max(0, Math.min(dur || 600, Math.round(v * 2) / 2));
+    if (cual === "ini") { ri.value = v; if (Number(rf.value) < v + 3) rf.value = Math.min(dur || 600, v + 3); }
+    else { rf.value = v; if (Number(ri.value) > v - 3) ri.value = Math.max(0, v - 3); }
+    m.cancionInicio = Number(ri.value); m.cancionFin = Number(rf.value);
+    pinta(); guardar();
+  };
+  ri.oninput = () => set("ini", Number(ri.value));
+  rf.oninput = () => set("fin", Number(rf.value));
+  card.querySelectorAll("[data-mark]").forEach((b) => (b.onclick = () => set(b.dataset.mark, audio.currentTime || 0)));
+  card.querySelector("[data-songplay]").onclick = () => { audio.pause(); playSongPreview(m.cancion, m.cancionInicio, songFin(m)); };
+  const nm = card.querySelector("[data-songname]");
+  nm.oninput = () => { m.cancionNombre = nm.value; guardar(); };
+  audio.addEventListener("play", () => { if (previewAudio) { previewAudio.pause(); previewAudio = null; } });
+  audio.addEventListener("loadedmetadata", () => {
+    dur = Math.floor(audio.duration * 2) / 2; ri.max = rf.max = dur;
+    if (Number(rf.value) > dur) rf.value = dur;
+    pinta();
+  });
+  pinta();
+}
+
+function playSongPreview(src, start, fin) {
   if (previewAudio) { previewAudio.pause(); previewAudio = null; }
+  const secs = Number(fin) > Number(start || 0) ? Number(fin) - Number(start || 0) : SONG_SECS;
   const a = new Audio(src);
   previewAudio = a;
   a.volume = 0;
@@ -354,8 +403,8 @@ function playSongPreview(src, start) {
     (function fade() {
       if (previewAudio !== a) return;
       const t = (performance.now() - t0) / 1000;
-      a.volume = Math.max(0, Math.min(1, t / 0.8, (SONG_SECS - t) / 1.5));
-      if (t < SONG_SECS) requestAnimationFrame(fade); else { a.pause(); previewAudio = null; }
+      a.volume = Math.max(0, Math.min(1, t / 0.8, (secs - t) / 1.5));
+      if (t < secs) requestAnimationFrame(fade); else { a.pause(); previewAudio = null; }
     })();
   });
 }

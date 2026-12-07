@@ -18,6 +18,7 @@ export async function prepararDatosCeremonia() {
       return [m.id, {
         nombre: m.nombre, apodo: /^n\/?a$/i.test(apodo) ? "" : apodo, foto: m.foto || "",
         cancion: m.cancion || "", cancionInicio: Number(m.cancionInicio) || 0,
+        cancionFin: Number(m.cancionFin) || 0, cancionNombre: m.cancionNombre || "",
       }];
     }));
     // empates: ganador "m1+m5" → integrante combinado ("Neus & Gino"), con la
