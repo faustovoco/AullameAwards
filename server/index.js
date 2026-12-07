@@ -585,6 +585,17 @@ app.get("/api/admin/empates", requireAdmin, (req, res) => {
     votaron: Object.keys(votes.ballots || {}).length,
     total: (votes.voters || []).length,
     empates: r.filter((x) => x.empate).map((x) => ({ categoria: x.categoria, emoji: x.emoji, mayor: x.mayor, empatados: x.primeroIds.length })),
+    // cuántos integrantes tienen al menos un 1° puesto (votado o por datos; un empate cuenta). Nunca quiénes.
+    ...(() => {
+      const content = readContent();
+      const ed = currentEdition(content) || { categorias: [] };
+      const con = new Set();
+      r.forEach((x) => x.primeroIds.forEach((id) => con.add(id)));
+      (ed.categorias || []).forEach((c) => c.dato && c.datoPodio && (c.datoPodio.ganadores || []).forEach((id) => con.add(id)));
+      const ids = (content.members || []).map((m) => m.id);
+      const conPremio = ids.filter((id) => con.has(id)).length;
+      return { integrantes: ids.length, conPremio, sinPremio: ids.length - conPremio };
+    })(),
   });
 });
 
