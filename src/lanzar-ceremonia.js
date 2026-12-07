@@ -56,11 +56,19 @@ async function premiosSinGanadores() {
     cancionDe: "", nota: "",
     // los premios por datos muestran sus estadísticas; los comentarios siguen secretos
     ...(cat.dato && cat.datoPodio && (cat.datoPodio.pistas || []).length ? { pistas: cat.datoPodio.pistas } : {}),
+    // tabla (El Choto): se ve como en la ceremonia, pero el último y el anteúltimo siguen ocultos
+    ...(cat.dato && cat.datoPodio && (cat.datoPodio.tabla || []).length ? {
+      tabla: cat.datoPodio.tabla.map((r) => r.pos <= 2
+        ? { ...r, id: SECRETO, dias: "?", p: "?", v: "?", wr: "?", adj: "?" } : r),
+      tablaNota: "",
+    } : {}),
     comentarios: Array(8).fill("🔒 Se revela en la ceremonia"),
     ...(cat.mayor ? { mayor: true } : {}), ...(cat.dato ? { dato: true } : {}),
   })).sort((a, b) => (a.mayor ? 1 : 0) - (b.mayor ? 1 : 0));
   const oculto = { nombre: "???", apodo: "Se revela en la ceremonia", foto: "", cancion: "", cancionInicio: 0 };
-  const miembros = { [SECRETO]: oculto, [SECRETO + "2"]: oculto, [SECRETO + "3"]: oculto };
+  // los integrantes (para los nombres de la tabla de El Choto) + los "???" de los ganadores
+  const miembros = Object.fromEntries((content.members || []).map((m) => [m.id, { nombre: m.nombre, apodo: "", foto: m.foto || "", cancion: "", cancionInicio: 0 }]));
+  Object.assign(miembros, { [SECRETO]: oculto, [SECRETO + "2"]: oculto, [SECRETO + "3"]: oculto });
   sessionStorage.setItem("AULLAME_PREMIOS", JSON.stringify(premios));
   sessionStorage.setItem("AULLAME_MIEMBROS", JSON.stringify(miembros));
 }

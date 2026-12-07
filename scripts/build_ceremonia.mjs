@@ -85,7 +85,8 @@ if(/^(puesto|#)$/i.test(c[0])){comp.cols=[c[1]||'',c[2]||''];return;}comp.filas.
 var ROT=['-1.3deg','.9deg','-.5deg','1.2deg','.6deg','-1deg','1.1deg','-.7deg'],DX=['0px','22px','-14px','10px','-18px','6px','16px','-8px'];
 return{
 hayComparacion:comp.filas.length>0,compCol1:comp.cols[0],compCol2:comp.cols[1],
-comparacionFilas:comp.filas.map(function(r,k){return{dato:r[0],v1:r[1]||'',v2:r[2]||'',delay:(0.5+k*0.35).toFixed(2)+'s'};}),
+comparacionFilas:comp.filas.map(function(r,k){var oro=/ajustado/i.test(r[0]);return{dato:r[0],v1:r[1]||'',v2:r[2]||'',
+color:oro?'#e8c874':'#ece7db',labelColor:oro?'#e8c874':'#8fa09e',peso:oro?'700':'400',tam:oro?'64px':'48px',delay:(0.5+k*0.35).toFixed(2)+'s'};}),
 pistasLista:comp.frases.map(function(t,k){return{texto:t,delay:(0.8+comp.filas.length*0.35+k*1.2).toFixed(2)+'s'};}),
 comentariosLista:((premio&&premio.comentarios)||[]).slice(0,8).map(function(t,k){return{texto:t,rot:ROT[k],dx:DX[k],delay:(0.3+k*0.18).toFixed(2)+'s'};}),
 votos1:vt(G),votos2:vt(S),votos3:vt(T),
@@ -275,14 +276,14 @@ const PISTAS = `<sc-if value="{{ esPistas }}" hint-placeholder-val="{{ true }}">
           <div style="display: flex; flex-direction: column; width: 1150px;">
             <div style="display: grid; grid-template-columns: 1.2fr 1fr 1fr; padding: 0 26px 14px; border-bottom: 1px solid rgba(233, 200, 116, .45);">
               <div></div>
-              <div style="font-size: 24px; letter-spacing: .28em; text-transform: uppercase; text-align: center; color: #e8c874;">{{ compCol1 }}</div>
+              <div style="font-size: 24px; letter-spacing: .28em; text-transform: uppercase; text-align: center; color: #8fa09e;">{{ compCol1 }}</div>
               <div style="font-size: 24px; letter-spacing: .28em; text-transform: uppercase; text-align: center; color: #8fa09e;">{{ compCol2 }}</div>
             </div>
             <sc-for list="{{ comparacionFilas }}" as="r" hint-placeholder-count="5">
               <div style="display: grid; grid-template-columns: 1.2fr 1fr 1fr; align-items: center; padding: 14px 26px; border-bottom: 1px solid rgba(233, 200, 116, .14); animation: aw-up .7s both; animation-delay: {{ r.delay }};">
-                <div style="font-size: 30px; color: #8fa09e;">{{ r.dato }}</div>
-                <div style="font-family: var(--font-heading); font-size: 56px; line-height: 1; text-align: center; color: #e8c874;">{{ r.v1 }}</div>
-                <div style="font-family: var(--font-heading); font-size: 56px; line-height: 1; text-align: center; color: #ece7db;">{{ r.v2 }}</div>
+                <div style="font-size: 30px; color: {{ r.labelColor }}; font-weight: {{ r.peso }};">{{ r.dato }}</div>
+                <div style="font-family: var(--font-heading); font-size: {{ r.tam }}; line-height: 1; text-align: center; color: {{ r.color }};">{{ r.v1 }}</div>
+                <div style="font-family: var(--font-heading); font-size: {{ r.tam }}; line-height: 1; text-align: center; color: {{ r.color }};">{{ r.v2 }}</div>
               </div>
             </sc-for>
           </div>
