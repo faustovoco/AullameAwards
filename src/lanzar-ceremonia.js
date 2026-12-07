@@ -56,10 +56,10 @@ async function premiosSinGanadores() {
     cancionDe: "", nota: "",
     // los premios por datos muestran sus estadísticas; los comentarios siguen secretos
     ...(cat.dato && cat.datoPodio && (cat.datoPodio.pistas || []).length ? { pistas: cat.datoPodio.pistas } : {}),
-    // tabla (El Choto): se ve como en la ceremonia, pero el último y el anteúltimo siguen ocultos
+    // tabla (El Choto): se ve como en la ceremonia, con los números de todos; solo el
+    // nombre del último y el anteúltimo queda oculto
     ...(cat.dato && cat.datoPodio && (cat.datoPodio.tabla || []).length ? {
-      tabla: cat.datoPodio.tabla.map((r) => r.pos <= 2
-        ? { ...r, id: SECRETO, dias: "?", p: "?", v: "?", wr: "?", adj: "?" } : r),
+      tabla: cat.datoPodio.tabla.map((r) => r.pos <= 2 ? { ...r, id: SECRETO } : r),
       tablaNota: "",
     } : {}),
     comentarios: Array(8).fill("🔒 Se revela en la ceremonia"),
