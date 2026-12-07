@@ -68,7 +68,7 @@ function joinN(n){return n.length<=1?(n[0]||''):n.slice(0,-1).join(', ')+' & '+n
 window.__aullameParcial=function(premio,m,n,datos){
 var T=((premio&&premio.tabla)||[]).slice().sort(function(a,b){return b.pos-a.pos;});n=n||3;
 return{parcialFilas:T.map(function(r,k){var ver=k<n,num=ver||datos;return{pos:k+1,
-nombre:ver?m(r.id).nombre:'???',dias:num?(r.dias||''):'·',p:num?r.p:'·',v:num?r.v:'·',wr:num?r.wr:'·',adj:num?r.adj:'·',
+nombre:ver?m(r.id).nombre:'???',dias:ver?(r.dias||''):(datos?'?':'·'),p:ver?r.p:(datos?'?':'·'),v:num?r.v:'·',wr:num?r.wr:'·',adj:num?r.adj:'·',
 color:ver?'#ece7db':(datos?'#e8c874':'#6f8583'),op:num?'1':'.45',
 anim:(ver&&!datos&&k===n-1)?'aw-up .6s both':((!ver&&datos)?'aw-up .7s both '+(0.2+(k-n)*0.5).toFixed(2)+'s':'none')};}),
 parcialNota:datos?'Ya están los números… ¿quién es quién?':(T.length-n>0?(T.length-n===2?'Quedan el último y el anteúltimo…':'Quedan '+(T.length-n)+' por conocer…'):'')};};
