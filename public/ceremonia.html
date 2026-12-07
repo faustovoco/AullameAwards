@@ -14,7 +14,12 @@ else if(el.hasAttribute('src'))el.removeAttribute('src');});}
 window.__aullameVerVotos=false;
 window.addEventListener('keydown',function(e){if(e.key==='f'||e.key==='F'){window.__aullameVerVotos=!window.__aullameVerVotos;verVotos();}});
 function verVotos(){document.querySelectorAll('.aul-votos').forEach(function(el){el.style.display=window.__aullameVerVotos?'block':'none';});}
-setInterval(function(){fill();verVotos();},250);
+// encuadre: las fotos se recortan centradas y cortaban cabezas; se corren hacia arriba
+// (se ve más la parte de arriba de la foto, donde están las caras)
+var FOCO=0.6;
+function encuadrar(){document.querySelectorAll('image-slot').forEach(function(el){try{if(!el._geom||!el._applyView||!el._view||el.hasAttribute('data-reframe'))return;var g=el._geom();if(!g)return;
+var my=Math.max(0,(g.ih*g.base*el._view.s/g.fh-1)*50),obj=my*FOCO;if(Math.abs(el._view.y-obj)>0.01){el._view.y=obj;el._applyView();}}catch(e){}});}
+setInterval(function(){fill();verVotos();encuadrar();},250);
 var gPausa=false,BG_VOL=0.07,bg=new Audio('/presentacion/musica.mp3'),bgPausa=false,bgPend=false,bgFade=0;bg.loop=true;bg.volume=0;
 bg.addEventListener('loadedmetadata',function(){try{var t=parseFloat(sessionStorage.getItem('AULLAME_MUSICA_T'));if(t>0&&t<bg.duration)bg.currentTime=t;}catch(e){}});
 function bgFadeTo(v,ms,fin){var v0=bg.volume,t0=performance.now(),id=++bgFade;(function f(){if(id!==bgFade)return;var t=Math.min(1,(performance.now()-t0)/ms);bg.volume=Math.max(0,Math.min(1,v0+(v-v0)*t));if(t<1)requestAnimationFrame(f);else if(fin)fin();})();}
