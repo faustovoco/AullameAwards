@@ -27,7 +27,7 @@ const OUTPUT = path.join(ROOT, "public", "ceremonia.html");
 const MARK = "/* Aullame: datos reales inyectados por el sitio */";
 const INJECT = `<script>${MARK}(function(){try{
 var p=sessionStorage.getItem('AULLAME_PREMIOS'),m=sessionStorage.getItem('AULLAME_MIEMBROS');
-if(p){window.AULLAME_PREMIOS=JSON.parse(p);}
+if(p){window.AULLAME_PREMIOS=JSON.parse(p);(window.AULLAME_PREMIOS||[]).forEach(function(x){if(/cooked/i.test(x.nombre||''))x.shitpost=true;});}
 if(p&&m){window.AULLAME_MIEMBROS=JSON.parse(m);}
 }catch(e){}
 function fill(){var M=window.AULLAME_MIEMBROS;if(!M)return;
@@ -49,7 +49,11 @@ setInterval(bgTick,400);window.__aullameBg=bg;
 var SONG_SECS=10,song=null,songKey=null;
 function stopSong(){if(!song)return;var a=song;song=null;songKey=null;bgSeguir();var v0=a.volume,t0=performance.now();
 (function f(){var t=(performance.now()-t0)/600;a.volume=Math.max(0,v0*(1-t));if(t<1)requestAnimationFrame(f);else a.pause();})();}
+var edS=document.createElement('script');edS.src='/ceremonia-edit.js';edS.onload=function(){window.__aullameEdit.precargar(fotosEdit());};(document.head||document.documentElement).appendChild(edS);
+function fotosEdit(){var M=window.AULLAME_MIEMBROS||{},o=[];Object.keys(M).forEach(function(k){if(/^m[0-9]+$/.test(k)&&M[k]&&M[k].foto)o.push(M[k].foto);});return o;}
 window.__aullamePaso=function(p,premio){
+if(p.t==='edit'){stopSong();bgPausar();if(window.__aullameEdit)window.__aullameEdit.iniciar(fotosEdit(),function(){window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));});return;}
+if(window.__aullameEdit&&window.__aullameEdit.activo()){window.__aullameEdit.detener();if(p.t!=='ganador')bgSeguir();}
 if(p.t==='ganador'&&premio){
 if(songKey===p.i&&song)return;
 stopSong();
@@ -127,14 +131,17 @@ const enc = (s) => s.split('"').join('\\"').split("\n").join("\\n").split("</").
 
 // Cambios de estructura (texto normal; se codifican con enc):
 const TPL_PATCHES = [
+  // El Cooked: después del 3-2-1 corre el edit shitpost y recién ahí el ganador
+  { optional: true, find: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }, { t: "ganador", i });`,
+    replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }); if (p.shitpost) pasos.push({ t: "edit", i }); pasos.push({ t: "ganador", i });` },
   // migraciones desde parches anteriores (si no están, se saltean)
-  { optional: true, find: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); if (p.tabla && p.tabla.length > 4) for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });`,
-    replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
+  { optional: true, find: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); if (p.tabla && p.tabla.length > 4) for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "suspenso", i }); if (p.shitpost) pasos.push({ t: "edit", i }); pasos.push({ t: "ganador", i });`,
+    replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }); if (p.shitpost) pasos.push({ t: "edit", i }); pasos.push({ t: "ganador", i });` },
   { optional: true, find: `...(window.__aullameParcial ? window.__aullameParcial(premio, m, paso.n) : {}),`, replace: `...(window.__aullameParcial ? window.__aullameParcial(premio, m, paso.n, paso.datos) : {}),` },
-  { optional: true, find: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); pasos.push({ t: "suspenso", i }, { t: "ganador", i });`,
-    replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
+  { optional: true, find: `pasos.push({ t: "placa", i }); if (p.pistas && p.pistas.length) pasos.push({ t: "pistas", i }); pasos.push({ t: "suspenso", i }); if (p.shitpost) pasos.push({ t: "edit", i }); pasos.push({ t: "ganador", i });`,
+    replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }); if (p.shitpost) pasos.push({ t: "edit", i }); pasos.push({ t: "ganador", i });` },
   { optional: true, find: `pasos.push({ t: "placa", i }, { t: "suspenso", i }, { t: "ganador", i });`,
-    replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
+    replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }); if (p.shitpost) pasos.push({ t: "edit", i }); pasos.push({ t: "ganador", i });` },
   { optional: true, find: `if (p.mayor) pasos.push({ t: "segundo", i }, { t: "final", i });`,
     replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(p.comentarios && p.comentarios.length ? [{ t: "comentarios", i }] : []), { t: "final", i });` },
   { optional: true, find: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i });`,
@@ -144,7 +151,7 @@ const TPL_PATCHES = [
   { find: 'if (e.key === "ArrowLeft") {', replace: 'if (e.key === "ArrowLeft" || e.key === "Backspace" || e.key === "PageUp") {' },
   // no hay ternados: placa → suspenso → ganador → podio (el mayor, además, cierra con su final)
   { find: `pasos.push({ t: "placa", i }, { t: "nominados", i }, { t: "suspenso", i }, { t: "ganador", i });`,
-    replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }, { t: "ganador", i });` },
+    replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }); if (p.shitpost) pasos.push({ t: "edit", i }); pasos.push({ t: "ganador", i });` },
   { find: `if (p.mayor) pasos.push({ t: "final", i });`,
     replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(p.comentarios && p.comentarios.length ? [{ t: "comentarios", i }] : []), { t: "final", i });` },
   // premios con tabla (ej: El Choto): pantalla extra con el ranking completo tras el podio
