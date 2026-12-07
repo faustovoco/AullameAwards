@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prueba · El Cooked (shitpost)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Impact, "Anton", "Arial Black", sans-serif; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; background: #000; }
+  #cam { position: absolute; inset: 0; }
+  .ly { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .foto { position: absolute; background-size: cover; background-position: center 30%; }
+  .frito { filter: saturate(7) contrast(2.6) brightness(1.15); }
+  .meme { position: absolute; left: 0; right: 0; text-align: center; color: #fff; font-size: 150px; line-height: 1;
+    -webkit-text-stroke: 7px #000; paint-order: stroke fill; text-transform: uppercase; letter-spacing: 2px; z-index: 5; }
+  .emoji { position: absolute; font-size: 150px; z-index: 6; will-change: transform; }
+  .ruido { position: absolute; inset: 0; z-index: 20; pointer-events: none; opacity: .22; mix-blend-mode: overlay;
+    background-image: repeating-radial-gradient(circle at 17% 32%, #fff 0 1px, transparent 1px 3px), repeating-radial-gradient(circle at 71% 64%, #000 0 1px, transparent 1px 4px); }
+  .vin { position: absolute; inset: 0; z-index: 21; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.75) 100%); }
+  .flash { position: absolute; inset: 0; background: #fff; z-index: 30; opacity: 0; pointer-events: none; }
+  .circulo { position: absolute; border: 14px solid #ff1a1a; border-radius: 50%; z-index: 7; box-shadow: 0 0 30px #ff1a1a; }
+  #inicio { position: fixed; inset: 0; z-index: 99; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    background: #050505; color: #e8c874; cursor: pointer; font-family: Georgia, serif; }
+  #inicio b { font-size: 46px; letter-spacing: .08em; font-weight: 400; }
+  #inicio span { color: #aaa; font-size: 18px; }
+  #fin { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 30px; z-index: 40;
+    background: #060a0b; color: #ece7db; font-family: Georgia, serif; }
+  #fin .k { font-size: 30px; letter-spacing: .4em; color: #e8c874; text-transform: uppercase; }
+  #fin .t { font-size: 110px; }
+  #fin button { font: inherit; font-size: 22px; background: none; border: 1px solid #e8c874; color: #e8c874; padding: 12px 28px; border-radius: 999px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="cam"></div><div class="ruido"></div><div class="vin"></div><div class="flash" id="flash"></div>
+  <div id="fin"><div class="k">El Cooked del año es…</div><div class="t">(acá aparece el ganador)</div><button id="otra">Ver de nuevo</button></div>
+</div>
+<div id="inicio"><b>PRUEBA · EL COOKED 💀</b><span>Clic para empezar (con sonido)</span></div>
+<script>
+// ---------- escenario 1920×1080 escalado a la ventana ----------
+const stage = document.getElementById("stage"), cam = document.getElementById("cam"), flashEl = document.getElementById("flash");
+const fit = () => { const s = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `scale(${s}) translate(-50%, -50%)`; stage.style.left = "50%"; stage.style.top = "50%"; stage.style.transform = `translate(-50%, -50%) scale(${s})`; stage.style.transformOrigin = "center"; };
+addEventListener("resize", fit); fit();
+
+// ---------- datos ----------
+const audio = new Audio("/presentacion/cooked.mp3");
+// golpes del audio (detectados del archivo) + relleno donde no hay golpes
+const ONSETS = [0.25,0.58,1.48,2.2,3.23,3.95,4.28,5.7,7.05,9.03,12.83,18.8,19.58,20.98,21.78,22.78,23.35,24.03,24.55,24.88,26.13,26.95,27.7,30.53,32.65,34.88,35.68,37.1,37.58,38.02];
+const CORTES = (() => { const c = [0, ...ONSETS]; const out = []; for (let i = 0; i < c.length; i++) { out.push(c[i]); const next = c[i + 1] ?? 38.5; for (let t = c[i] + 0.75; t < next - 0.35; t += 0.75) out.push(+t.toFixed(2)); } return out; })();
+const FIN = 38.5;
+let fotos = [];
+const MEMES = ["NO PUEDE SER", "BRO 💀", "COCINADO", "¿ES ÉL?", "MODO COOKED", "-1000 AURA", "RATIO", "ESTÁ FRITO", "NI LOS RUSOS", "LITERALMENTE ÉL", "¿QUIÉN ES?", "SE VIENE", "WTF", "EMOTIONAL DAMAGE", "CERTIFIED COOKED", "HORAS DE PANTALLA: SÍ"];
+const EMOJIS = ["💀", "😂", "🔥", "🤡", "😭", "🗿", "📱", "🍳", "👀", "💯"];
+const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
+const el = (cls, css = {}, html = "") => { const d = document.createElement("div"); d.className = cls; Object.assign(d.style, css); d.innerHTML = html; return d; };
+
+async function cargarFotos() {
+  try {
+    const c = await (await fetch("/api/content")).json();
+    fotos = (c.members || []).map((m) => m.foto).filter(Boolean);
+  } catch {}
+  if (!fotos.length) fotos = [""];
+  fotos.forEach((f) => { if (f) { const i = new Image(); i.src = f; } }); // precarga
+}
+
+// ---------- escenas ----------
+const filtroRandom = () => `saturate(${rnd(5, 9).toFixed(1)}) contrast(${rnd(2, 3.2).toFixed(1)}) brightness(${rnd(1, 1.3).toFixed(2)}) hue-rotate(${Math.random() < .35 ? Math.round(rnd(0, 360)) : 0}deg)`;
+const fotoFull = (src, extra = {}) => el("foto", { inset: "0", backgroundImage: `url("${src}")`, filter: filtroRandom(), ...extra });
+const meme = (txt, top) => el("meme", { top: top + "px", transform: `rotate(${rnd(-6, 6)}deg)` }, txt);
+
+const ESCENAS = [
+  // 1) una cara a pantalla completa, frita, con zoom de golpe
+  (s) => { const f = fotoFull(pick(fotos)); s.append(f); f.animate([{ transform: "scale(1.7) rotate(-4deg)" }, { transform: "scale(1.05) rotate(1deg)" }], { duration: 260, easing: "cubic-bezier(.2,1.6,.4,1)", fill: "forwards" }); if (Math.random() < .6) s.append(meme(pick(MEMES), Math.random() < .5 ? 60 : 850)); },
+  // 2) grilla de los 8 parpadeando
+  (s) => { fotos.slice(0, 8).forEach((src, k) => { const f = el("foto frito", { left: (k % 4) * 480 + "px", top: Math.floor(k / 4) * 540 + "px", width: "480px", height: "540px", backgroundImage: `url("${src}")`, filter: filtroRandom() }); s.append(f); f.animate([{ opacity: 0, transform: "scale(1.4)" }, { opacity: 1, transform: "scale(1)" }], { duration: 160, delay: k * 45, fill: "backwards" }); }); s.append(meme("¿QUIÉN ES?", 440)); },
+  // 3) el círculo rojo de "mirá esto" sobre una cara
+  (s) => { s.append(fotoFull(pick(fotos))); const c = el("circulo", { left: rnd(560, 960) + "px", top: rnd(160, 420) + "px", width: "380px", height: "380px" }); s.append(c); c.animate([{ transform: "scale(3)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 220, fill: "forwards" }); s.append(meme(pick(["ACÁ 👇", "LO VISTE?", "ES ÉL", "MIRÁ"]), 860)); },
+  // 4) cara girando con arcoíris
+  (s) => { const f = el("foto", { left: "460px", top: "40px", width: "1000px", height: "1000px", borderRadius: "50%", backgroundImage: `url("${pick(fotos)}")` }); s.style.background = "#ff00d4"; s.append(f); f.animate([{ transform: "rotate(0) scale(.6)", filter: "saturate(8) hue-rotate(0deg)" }, { transform: "rotate(720deg) scale(1.15)", filter: "saturate(8) hue-rotate(360deg)" }], { duration: 750, fill: "forwards" }); },
+  // 5) zoom extremo a los ojos + texto
+  (s) => { const f = fotoFull(pick(fotos), { backgroundSize: "260%", backgroundPosition: `${rnd(35, 65)}% 28%` }); s.append(f); f.animate([{ transform: "scale(1)" }, { transform: "scale(1.35)" }], { duration: 700, fill: "forwards" }); s.append(meme(pick(["👁️👄👁️", "NO ME MIRES ASÍ", "SOSPECHOSO"]), 830)); },
+  // 6) lluvia de emojis sobre una cara
+  (s) => { s.append(fotoFull(pick(fotos))); for (let k = 0; k < 14; k++) { const e = el("emoji", { left: rnd(0, 1800) + "px", top: "-200px" }, pick(EMOJIS)); s.append(e); e.animate([{ transform: `translateY(0) rotate(0)` }, { transform: `translateY(${rnd(1200, 1500)}px) rotate(${rnd(-360, 360)}deg)` }], { duration: rnd(600, 1100), delay: rnd(0, 250), fill: "forwards" }); } },
+  // 7) espejo partido (dos caras enfrentadas)
+  (s) => { const a = pick(fotos), b = pick(fotos); s.append(el("foto frito", { left: 0, top: 0, width: "960px", height: "1080px", backgroundImage: `url("${a}")`, filter: filtroRandom() })); s.append(el("foto frito", { left: "960px", top: 0, width: "960px", height: "1080px", backgroundImage: `url("${b}")`, filter: filtroRandom(), transform: "scaleX(-1)" })); s.append(meme("VS", 440)); },
+  // 8) solo texto gigante sobre color
+  (s) => { s.style.background = pick(["#ff1a1a", "#00ff3c", "#1a3cff", "#ffe600", "#000"]); s.append(meme(pick(MEMES), 420)); s.lastChild.style.fontSize = "210px"; },
+  // 9) cara en miniatura que se repite (efecto "dvd")
+  (s) => { s.style.background = "#111"; const src = pick(fotos); for (let k = 0; k < 24; k++) { const f = el("foto frito", { left: (k % 6) * 320 + "px", top: Math.floor(k / 6) * 270 + "px", width: "320px", height: "270px", backgroundImage: `url("${src}")`, filter: filtroRandom() }); s.append(f); } s.append(meme(pick(["X24 COOKED", "MULTIVERSO DEL COOKED"]), 450)); },
+];
+
+// ---------- motor ----------
+let corte = -1, raf = 0, temblor = 0, ultima = -1;
+function escena(i) {
+  const s = el("ly"); cam.innerHTML = ""; cam.append(s);
+  let k; do { k = Math.floor(Math.random() * ESCENAS.length); } while (k === ultima && ESCENAS.length > 1); ultima = k;
+  // la grilla de los 8 y el "¿quién es?" más seguido al principio y en el final
+  if (i === 0 || i === CORTES.length - 1) k = 1;
+  ESCENAS[k](s);
+  temblor = 1;
+  if (Math.random() < .45) flashEl.animate([{ opacity: .85 }, { opacity: 0 }], { duration: 180 });
+}
+function loop() {
+  const t = audio.currentTime;
+  while (corte + 1 < CORTES.length && t >= CORTES[corte + 1]) { corte++; escena(corte); }
+  // temblor de cámara que decae + aberración de color
+  temblor *= 0.9;
+  const a = 6 + temblor * 30;
+  cam.style.transform = `translate(${rnd(-a, a)}px, ${rnd(-a, a)}px) rotate(${rnd(-temblor, temblor) * 1.5}deg) scale(${1 + temblor * .05})`;
+  cam.style.filter = `drop-shadow(${6 + temblor * 14}px 0 0 rgba(255,0,0,.55)) drop-shadow(-${6 + temblor * 14}px 0 0 rgba(0,160,255,.55))`;
+  if (t >= FIN - 0.05 || audio.ended) return terminar();
+  raf = requestAnimationFrame(loop);
+}
+function terminar() {
+  cancelAnimationFrame(raf);
+  flashEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: "forwards" });
+  cam.innerHTML = ""; cam.style.filter = ""; cam.style.transform = "";
+  document.getElementById("fin").style.display = "flex";
+}
+function empezar() {
+  document.getElementById("fin").style.display = "none";
+  corte = -1; audio.currentTime = 0; audio.volume = 1;
+  audio.play(); raf = requestAnimationFrame(loop);
+}
+document.getElementById("inicio").onclick = async (e) => { e.currentTarget.remove(); await cargarFotos(); empezar(); };
+document.getElementById("otra").onclick = () => empezar();
+window.__cooked = { audio, CORTES };
+</script>
+</body>
+</html>
