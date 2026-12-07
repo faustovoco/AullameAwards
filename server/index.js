@@ -594,7 +594,9 @@ app.get("/api/admin/empates", requireAdmin, (req, res) => {
       (ed.categorias || []).forEach((c) => c.dato && c.datoPodio && (c.datoPodio.ganadores || []).forEach((id) => con.add(id)));
       const ids = (content.members || []).map((m) => m.id);
       const conPremio = ids.filter((id) => con.has(id)).length;
-      return { integrantes: ids.length, conPremio, sinPremio: ids.length - conPremio };
+      // solo lo consulta el asistente a pedido del host (no se muestra en el panel)
+      const sinPremioNombres = (content.members || []).filter((m) => !con.has(m.id)).map((m) => m.nombre);
+      return { integrantes: ids.length, conPremio, sinPremio: ids.length - conPremio, sinPremioNombres };
     })(),
   });
 });
