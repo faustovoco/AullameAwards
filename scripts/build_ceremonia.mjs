@@ -41,8 +41,9 @@ function verVotos(){document.querySelectorAll('.aul-votos').forEach(function(el)
 // encuadre: las fotos se recortan centradas y cortaban cabezas; se corren hacia arriba
 // (se ve más la parte de arriba de la foto, donde están las caras)
 var FOCO=0.6;
-function encuadrar(){document.querySelectorAll('image-slot').forEach(function(el){try{if(!el._geom||!el._applyView||!el._view||el.hasAttribute('data-reframe'))return;var g=el._geom();if(!g)return;
-var my=Math.max(0,(g.ih*g.base*el._view.s/g.fh-1)*50),obj=my*FOCO;if(Math.abs(el._view.y-obj)>0.01){el._view.y=obj;el._applyView();}}catch(e){}});}
+function enfocar(el){try{if(el.hasAttribute('data-reframe')||!el._view)return;var g=el._geom();if(!g)return;el._view.y=Math.max(0,(g.ih*g.base*el._view.s/g.fh-1)*50)*FOCO;}catch(e){}}
+function encuadrar(){document.querySelectorAll('image-slot').forEach(function(el){try{if(!el._geom||!el._applyView||!el._view||el.__aulFoco)return;
+var orig=el._applyView;el._applyView=function(){enfocar(this);return orig.apply(this,arguments);};el.__aulFoco=1;el._applyView();}catch(e){}});}
 function ajustarComentarios(){var g=document.querySelector('[data-aulcomgrid]');if(!g)return;var w=g.parentNode,cs=g.querySelectorAll('[data-aulcom]');if(!cs.length)return;
 var fs=parseFloat(cs[0].style.fontSize)||30,n=0;
 function sobra(){return w.firstElementChild.offsetHeight+46+g.offsetHeight+30+140>w.clientHeight;}
@@ -130,18 +131,19 @@ segundosFotos:fotos(S,0,Math.round(u*0.72),0.2),
 tercerosFotos:fotos(T,0,Math.round(u*0.58),0.3),
 haySegundo:S.length>0,hayTercero:T.length>0,
 terceroNombre:joinN(T.map(function(id){return m(id).nombre;})),
-podio1Titulo:G.length>1?'Ganadores · empate':'Ganador',
-podio2Titulo:S.length>1?'Segundo puesto · empate':'Segundo puesto',
-podio3Titulo:T.length>1?'Tercer puesto · empate':'Tercer puesto',
+podio1Titulo:G.length>1?'Ganadores':'Ganador',
+podio2Titulo:S.length>1?'Segundos puestos':'Segundo puesto',
+podio3Titulo:T.length>1?'Terceros puestos':'Tercer puesto',
 ganadorFont:{1:'128px',2:'104px',3:'84px'}[G.length]||'70px',
 palmaresFilas:Math.max(1,Math.ceil(((window.AULLAME_PREMIOS||[]).filter(function(x){return !x.mayor;}).length||7)/2)),
-tablaFilas:((premio&&premio.tabla)||[]).map(function(r,k){
-var perdio=r.dest==='perdio',gano=r.dest==='gano';
-return{pos:r.pos,nombre:m(r.id).nombre,dias:r.dias||'',adj:r.adj||'',v:r.v,p:r.p,wr:r.wr,delay:(k*0.08).toFixed(2)+'s',
-rowBg:k===0?'rgba(192, 57, 43, .16)':(perdio?'rgba(192, 57, 43, .07)':'transparent'),
+tablaFilas:(function(){var L=((premio&&premio.tabla)||[]).slice().sort(function(x,y){return (y.pos||0)-(x.pos||0);});
+return L.map(function(r,k){
+var perdio=r.dest==='perdio',top=k<3&&!perdio,peor=k===L.length-1;
+return{pos:k+1,nombre:m(r.id).nombre,dias:r.dias||'',adj:r.adj||'',v:r.v,p:r.p,wr:r.wr,delay:(k*0.08).toFixed(2)+'s',
+rowBg:peor?'rgba(192, 57, 43, .16)':(perdio?'rgba(192, 57, 43, .07)':(top?'rgba(46, 204, 113, .07)':'transparent')),
 vBg:r.empate?'rgba(232, 200, 116, .16)':'transparent',vColor:r.empate?'#e8c874':'#ece7db',
-wrBg:perdio?'rgba(192, 57, 43, .45)':(gano?'rgba(47, 208, 196, .16)':'transparent'),
-wrColor:perdio?'#ffd2cb':(gano?'#9ff3ea':'#ece7db'),wrWeight:(perdio||gano)?'700':'400'};}),
+wrBg:perdio?'rgba(192, 57, 43, .45)':(top?'rgba(46, 204, 113, .38)':'transparent'),
+wrColor:perdio?'#ffd2cb':(top?'#d4ffe2':'#ece7db'),wrWeight:(perdio||top)?'700':'400'};});})(),
 tablaNota:(premio&&premio.tablaNota)||''};};
 })();</script>`;
 // (intervalo y no MutationObserver: la presentación compilada reemplaza el
@@ -308,6 +310,7 @@ const TABLA = `<sc-if value="{{ esTabla }}" hint-placeholder-val="{{ true }}">
         </div>
         <div style="display: flex; gap: 34px; font-size: 21px; color: #8fa09e;">
           <span><span style="display: inline-block; width: 18px; height: 18px; border-radius: 4px; box-shadow: inset 0 0 0 2px rgba(232, 200, 116, .75); vertical-align: middle; margin-right: 10px;"></span>Ajustado = WR% corregido por cantidad de partidas · define el orden</span>
+          <span><span style="display: inline-block; width: 18px; height: 18px; border-radius: 4px; background: rgba(46, 204, 113, .8); vertical-align: middle; margin-right: 10px;"></span>Los mejores</span>
           <span><span style="display: inline-block; width: 18px; height: 18px; border-radius: 4px; background: rgba(192, 57, 43, .8); vertical-align: middle; margin-right: 10px;"></span>Podio</span>
         </div>
         <p style="font-size: 22px; color: #e8c874; margin: 0; line-height: 1.4;">{{ tablaNota }}</p>
