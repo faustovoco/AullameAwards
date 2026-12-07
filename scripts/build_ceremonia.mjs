@@ -140,6 +140,8 @@ const enc = (s) => s.split('"').join('\\"').split("\n").join("\\n").split("</").
 
 // Cambios de estructura (texto normal; se codifican con enc):
 const TPL_PATCHES = [
+  // pie de la pantalla final de ganadores
+  { find: `(premio ? premio.nombre : "Palmarés")`, replace: `(premio ? premio.nombre : "Aullame Awards 2026")` },
   // sin la campanita (fanfarria) al salir el ganador: suena directo la canción de cada uno
   { find: `this.fanfarria();
       this.confeti();`, replace: `/* sin campanita */ this.confeti();` },
@@ -231,7 +233,7 @@ const RECUENTO_END = `<sc-if value="{{ esFinal }}"`;
 const RECUENTO = `<sc-if value="{{ esRecuento }}" hint-placeholder-val="{{ true }}">
       <div style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 34px; padding: 0 150px;">
         <div style="display: flex; flex-direction: column; gap: 10px;">
-          <div style="font-size: 22px; letter-spacing: .42em; text-transform: uppercase; color: #2fd0c4;">Palmarés 2026</div>
+          <div style="font-size: 22px; letter-spacing: .42em; text-transform: uppercase; color: #2fd0c4;">Aullame Awards 2026</div>
           <h3 style="font-family: var(--font-heading); font-weight: 400; font-size: 72px; line-height: 1; margin: 0;">Los ganadores de la noche</h3>
         </div>
         <div style="display: grid; grid-auto-flow: column; grid-template-rows: repeat({{ palmaresFilas }}, auto); grid-template-columns: 1fr 1fr; column-gap: 90px;">
