@@ -43,7 +43,11 @@ function verVotos(){document.querySelectorAll('.aul-votos').forEach(function(el)
 var FOCO=0.6;
 function encuadrar(){document.querySelectorAll('image-slot').forEach(function(el){try{if(!el._geom||!el._applyView||!el._view||el.hasAttribute('data-reframe'))return;var g=el._geom();if(!g)return;
 var my=Math.max(0,(g.ih*g.base*el._view.s/g.fh-1)*50),obj=my*FOCO;if(Math.abs(el._view.y-obj)>0.01){el._view.y=obj;el._applyView();}}catch(e){}});}
-setInterval(function(){fill();verVotos();encuadrar();},250);
+function ajustarComentarios(){var g=document.querySelector('[data-aulcomgrid]');if(!g)return;var w=g.parentNode,cs=g.querySelectorAll('[data-aulcom]');if(!cs.length)return;
+var fs=parseFloat(cs[0].style.fontSize)||30,n=0;
+function sobra(){return w.firstElementChild.offsetHeight+46+g.offsetHeight+30+140>w.clientHeight;}
+while(sobra()&&fs>13&&n++<30){fs-=1;for(var i=0;i<cs.length;i++)cs[i].style.fontSize=fs+'px';}}
+setInterval(function(){fill();verVotos();encuadrar();ajustarComentarios();},250);
 var gPausa=false,BG_VOL=0.07,bg=new Audio('/presentacion/musica.mp3'),bgPausa=false,bgPend=false,bgFade=0;bg.loop=true;bg.volume=0;
 bg.addEventListener('loadedmetadata',function(){try{var t=parseFloat(sessionStorage.getItem('AULLAME_MUSICA_T'));if(t>0&&t<bg.duration)bg.currentTime=t;}catch(e){}});
 function bgFadeTo(v,ms,fin){var v0=bg.volume,t0=performance.now(),id=++bgFade;(function f(){if(id!==bgFade)return;var t=Math.min(1,(performance.now()-t0)/ms);bg.volume=Math.max(0,Math.min(1,v0+(v-v0)*t));if(t<1)requestAnimationFrame(f);else if(fin)fin();})();}
@@ -99,7 +103,9 @@ nombre:ver?m(r.id).nombre:'???',dias:ver?(r.dias||''):(datos?'?':'·'),p:ver?r.p
 color:ver?'#ece7db':(datos?'#e8c874':'#6f8583'),op:num?'1':'.45',
 anim:(ver&&!datos&&k===n-1)?'aw-up .6s both':((!ver&&datos)?'aw-up .7s both '+(0.2+(k-n)*0.5).toFixed(2)+'s':'none')};}),
 parcialNota:datos?'Ya están los números… ¿quién es quién?':(T.length-n>0?(T.length-n===2?'Quedan el último y el anteúltimo…':'Quedan '+(T.length-n)+' por conocer…'):'')};};
-window.__aullameVals=function(premio,m){
+// comentarios: siempre en UNA sola pantalla (hasta 8); la letra se achica para que entren
+window.__aullameComPags=function(L){L=L||[];return L.length?[L.slice(0,8).map(function(x,k){return k;})]:[];};
+window.__aullameVals=function(premio,m,paso){
 var G=premio?ids(premio.ganadores,premio.ganador):[],S=premio?ids(premio.segundos,premio.segundo):[],T=premio?ids(premio.terceros,premio.tercero):[];
 var big={1:470,2:380,3:310}[G.length]||250;
 var u=Math.min(330,Math.floor(1300/Math.max(1,G.length+0.72*S.length+0.58*T.length)));
@@ -116,7 +122,8 @@ hayComparacion:comp.filas.length>0,compCol1:comp.cols[0],compCol2:comp.cols[1],
 comparacionFilas:comp.filas.map(function(r,k){var oro=/ajustado/i.test(r[0]);return{dato:r[0],v1:r[1]||'',v2:r[2]||'',
 color:oro?'#e8c874':'#ece7db',labelColor:oro?'#e8c874':'#8fa09e',peso:oro?'700':'400',tam:oro?'64px':'48px',delay:(0.5+k*0.35).toFixed(2)+'s'};}),
 pistasLista:comp.frases.map(function(t,k){return{texto:t,delay:(0.8+comp.filas.length*0.35+k*1.2).toFixed(2)+'s'};}),
-comentariosLista:(function(L){var mx=0;L.forEach(function(t){var s=String((t&&typeof t==='object')?t.texto:t);if(s.length>mx)mx=s.length;});var tam=mx<=45?30:mx<=70?26:23;return L.map(function(t,k){var o=(t&&typeof t==='object')?t:{texto:t},d=!!o.destacado;return{tam:tam+'px',texto:o.texto,rot:ROT[k],dx:DX[k],delay:(0.3+k*0.18).toFixed(2)+'s',caja:d?'border: 4px solid #f3d27a; background: rgba(232, 200, 116, .16); box-shadow: 0 0 46px rgba(243, 210, 122, .42), inset 0 0 22px rgba(243, 210, 122, .12); color: #fffaf0; font-weight: 600;':'border: 2px solid rgba(232, 200, 116, .42); background: rgba(10, 19, 21, .72); box-shadow: none; color: #bdb7ab;'};});})(((premio&&premio.comentarios)||[]).slice(0,8)),
+comPagina:(paso&&paso.pags>1)?((paso.pag+1)+' de '+paso.pags):'',
+comentariosLista:(function(L){var mx=0;L.forEach(function(t){var s=String((t&&typeof t==='object')?t.texto:t);if(s.length>mx)mx=s.length;});var tot=0;L.forEach(function(t){tot+=String((t&&typeof t==='object')?t.texto:t).length;});var tam=L.length>4?Math.min(mx<=45?30:mx<=70?26:23,tot<=420?30:tot<=750?26:23):(tot<=500?30:tot<=900?28:26);return L.map(function(t,k){var o=(t&&typeof t==='object')?t:{texto:t},d=!!o.destacado;return{tam:tam+'px',texto:o.texto,rot:ROT[k],dx:DX[k],delay:(0.3+k*0.18).toFixed(2)+'s',caja:d?'border: 4px solid #f3d27a; background: rgba(232, 200, 116, .16); box-shadow: 0 0 46px rgba(243, 210, 122, .42), inset 0 0 22px rgba(243, 210, 122, .12); color: #fffaf0; font-weight: 600;':'border: 2px solid rgba(232, 200, 116, .42); background: rgba(10, 19, 21, .72); box-shadow: none; color: #bdb7ab;'};});})((function(){var L=(premio&&premio.comentarios)||[];if(paso&&paso.pags>1){var P=window.__aullameComPags(L)[paso.pag]||[];return P.map(function(k){return L[k];});}return L.slice(0,8);})()),
 votos1:vt(G),votos2:vt(S),votos3:vt(T),
 ganadoresFotos:fotos(G,big,u,0.1),
 segundosFotos:fotos(S,0,Math.round(u*0.72),0.2),
@@ -154,6 +161,10 @@ const enc = (s) => s.split('"').join('\\"').split("\n").join("\\n").split("</").
 
 // Cambios de estructura (texto normal; se codifican con enc):
 const TPL_PATCHES = [
+  // comentarios en varias pantallas si no entran en una (paginado)
+  { optional: true, find: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(p.comentarios && p.comentarios.length ? [{ t: "comentarios", i }] : []), { t: "final", i });`, replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(window.__aullameComPags ? window.__aullameComPags(p.comentarios) : (p.comentarios && p.comentarios.length ? [null] : [])).map((pag, k, all) => ({ t: "comentarios", i, pag: k, pags: all.length })), { t: "final", i });` },
+  { optional: true, find: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i }); if (!p.mayor && p.comentarios && p.comentarios.length) pasos.push({ t: "comentarios", i });`, replace: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i }); if (!p.mayor) pasos.push(...(window.__aullameComPags ? window.__aullameComPags(p.comentarios) : (p.comentarios && p.comentarios.length ? [null] : [])).map((pag, k, all) => ({ t: "comentarios", i, pag: k, pags: all.length })));` },
+  { optional: true, find: `...(window.__aullameVals ? window.__aullameVals(premio, m) : {}),`, replace: `...(window.__aullameVals ? window.__aullameVals(premio, m, paso) : {}),` },
   // El Cooked: lluvia de emojis y palabras en vez del confeti
   { optional: true, find: `/* sin campanita */ this.confeti();`, replace: `/* sin campanita */ if (p.i != null && PREMIOS[p.i] && PREMIOS[p.i].shitpost && window.__aullameLluvia) window.__aullameLluvia(); else this.confeti();` },
   // pantalla de cierre
@@ -176,9 +187,9 @@ const TPL_PATCHES = [
   { optional: true, find: `pasos.push({ t: "placa", i }, { t: "suspenso", i }, { t: "ganador", i });`,
     replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }); if (p.shitpost) pasos.push({ t: "edit", i }); pasos.push({ t: "ganador", i });` },
   { optional: true, find: `if (p.mayor) pasos.push({ t: "segundo", i }, { t: "final", i });`,
-    replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(p.comentarios && p.comentarios.length ? [{ t: "comentarios", i }] : []), { t: "final", i });` },
+    replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(window.__aullameComPags ? window.__aullameComPags(p.comentarios) : (p.comentarios && p.comentarios.length ? [null] : [])).map((pag, k, all) => ({ t: "comentarios", i, pag: k, pags: all.length })), { t: "final", i });` },
   { optional: true, find: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i });`,
-    replace: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i }); if (!p.mayor && p.comentarios && p.comentarios.length) pasos.push({ t: "comentarios", i });` },
+    replace: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i }); if (!p.mayor) pasos.push(...(window.__aullameComPags ? window.__aullameComPags(p.comentarios) : (p.comentarios && p.comentarios.length ? [null] : [])).map((pag, k, all) => ({ t: "comentarios", i, pag: k, pags: all.length })));` },
   // clic en la mitad izquierda vuelve un paso, en la derecha avanza (como en la presentación)
   { find: "avanzar: this.avanzar,", replace: "avanzar: (e) => (e && e.clientX != null && e.clientX < window.innerWidth / 2 ? this.retroceder() : this.avanzar())," },
   { find: 'if (e.key === "ArrowLeft") {', replace: 'if (e.key === "ArrowLeft" || e.key === "Backspace" || e.key === "PageUp") {' },
@@ -186,17 +197,17 @@ const TPL_PATCHES = [
   { find: `pasos.push({ t: "placa", i }, { t: "nominados", i }, { t: "suspenso", i }, { t: "ganador", i });`,
     replace: `pasos.push({ t: "placa", i }); const conTabla = p.tabla && p.tabla.length > 4; if (p.pistas && p.pistas.length && !conTabla) pasos.push({ t: "pistas", i }); if (conTabla) { for (let n = 3; n <= p.tabla.length - 2; n++) pasos.push({ t: "tablaParcial", i, n }); pasos.push({ t: "tablaParcial", i, n: p.tabla.length - 2, datos: true }); } pasos.push({ t: "suspenso", i }); if (p.shitpost) pasos.push({ t: "edit", i }); pasos.push({ t: "ganador", i });` },
   { find: `if (p.mayor) pasos.push({ t: "final", i });`,
-    replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(p.comentarios && p.comentarios.length ? [{ t: "comentarios", i }] : []), { t: "final", i });` },
+    replace: `if (p.mayor) pasos.push({ t: "segundo", i }, ...(window.__aullameComPags ? window.__aullameComPags(p.comentarios) : (p.comentarios && p.comentarios.length ? [null] : [])).map((pag, k, all) => ({ t: "comentarios", i, pag: k, pags: all.length })), { t: "final", i });` },
   // premios con tabla (ej: El Choto): pantalla extra con el ranking completo tras el podio
   { find: `else pasos.push({ t: "segundo", i });`,
-    replace: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i }); if (!p.mayor && p.comentarios && p.comentarios.length) pasos.push({ t: "comentarios", i });` },
+    replace: `else pasos.push({ t: "segundo", i }); if (p.tabla) pasos.push({ t: "tabla", i }); if (!p.mayor) pasos.push(...(window.__aullameComPags ? window.__aullameComPags(p.comentarios) : (p.comentarios && p.comentarios.length ? [null] : [])).map((pag, k, all) => ({ t: "comentarios", i, pag: k, pags: all.length })));` },
   { find: `esCierre: t === "cierre",`,
     replace: `esCierre: t === "cierre", esTabla: t === "tabla",` },
   { find: `esTabla: t === "tabla",`, replace: `esTabla: t === "tabla", esPistas: t === "pistas", esComentarios: t === "comentarios",` },
   { find: `esComentarios: t === "comentarios",`, replace: `esComentarios: t === "comentarios", esTablaParcial: t === "tablaParcial", ...(window.__aullameParcial ? window.__aullameParcial(premio, m, paso.n, paso.datos) : {}),` },
   // valores extra para las plantillas (fotos de todos los empatados, tercer puesto, títulos)
   { find: `ganadorSlot: premio ? "foto-" + premio.ganador : "",`,
-    replace: `...(window.__aullameVals ? window.__aullameVals(premio, m) : {}), ganadorSlot: premio ? "foto-" + premio.ganador : "",` },
+    replace: `...(window.__aullameVals ? window.__aullameVals(premio, m, paso) : {}), ganadorSlot: premio ? "foto-" + premio.ganador : "",` },
   // pantalla del ganador: una foto por cada ganador (empate → todas)
   { find: `        <div style="width: 470px; height: 470px; border: 1px solid #e8c874; padding: 14px; background: #0a1315; box-shadow: 0 0 90px rgba(233, 200, 116, .22); animation: aw-in .8s .1s both;">
           <image-slot id="{{ ganadorSlot }}" shape="rect" placeholder="{{ ganadorNombre }}"></image-slot>
@@ -350,11 +361,12 @@ const COMENT = `<sc-if value="{{ esComentarios }}" hint-placeholder-val="{{ true
         <div style="display: flex; flex-direction: column; gap: 12px; align-items: center;">
           <div style="font-size: 22px; letter-spacing: .42em; text-transform: uppercase; color: #2fd0c4;">{{ premioNombre }}</div>
           <h3 style="font-family: var(--font-heading); font-weight: 400; font-style: italic; font-size: 66px; line-height: 1; margin: 0;">Comentarios que dejaron</h3>
+          <div style="font-size: 20px; letter-spacing: .32em; text-transform: uppercase; color: #8fa3a1; min-height: 20px;">{{ comPagina }}</div>
         </div>
-        <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 76px; row-gap: 30px; align-items: center;">
+        <div data-aulcomgrid="1" style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 76px; row-gap: 26px; align-items: center;">
           <sc-for list="{{ comentariosLista }}" as="c" hint-placeholder-count="8">
             <div style="transform: rotate({{ c.rot }}) translateX({{ c.dx }});">
-              <div style="padding: 20px 32px; min-height: 80px; display: flex; align-items: center; font-size: {{ c.tam }}; line-height: 1.28; overflow-wrap: anywhere; word-break: break-word; font-style: italic; animation: aw-up .6s both; animation-delay: {{ c.delay }}; {{ c.caja }}"><span>“{{ c.texto }}”</span></div>
+              <div data-aulcom="1" style="padding: .62em 1.05em; min-height: 2.7em; display: flex; align-items: center; font-size: {{ c.tam }}; line-height: 1.28; overflow-wrap: anywhere; word-break: break-word; font-style: italic; animation: aw-up .6s both; animation-delay: {{ c.delay }}; {{ c.caja }}"><span>“{{ c.texto }}”</span></div>
             </div>
           </sc-for>
         </div>

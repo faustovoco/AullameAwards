@@ -433,9 +433,9 @@ app.post("/api/ballot/:token/elegir", (req, res) => {
 });
 
 
-// comentario anónimo por categoría (todas, también las de datos): máx. 100 caracteres.
+// comentario anónimo por categoría (todas, también las de datos): máx. 400 caracteres.
 // Se guarda apenas se escribe; vacío = se borra. Se revelan recién en la ceremonia.
-const MAX_COMENTARIO = 100;
+const MAX_COMENTARIO = 400;
 app.post("/api/ballot/:token/comentar", (req, res) => {
   const votes = readJSON(VOTES_FILE, {});
   const voter = (votes.voters || []).find((v) => v.token === req.params.token);

@@ -94,9 +94,9 @@ function renderBallot(data) {
           </label>`).join("")}
       </div>`}
       <div class="vote-com">
-        <textarea class="vote-com__input" data-com="${c.id}" maxlength="100" rows="2"
+        <textarea class="vote-com__input" data-com="${c.id}" maxlength="400" rows="3"
           placeholder="Dejá un comentario anónimo (opcional) · se lee en la ceremonia">${H(misCom[c.id] || "")}</textarea>
-        <div class="vote-com__pie"><span class="vote-saved" data-comsaved="${c.id}"></span><span class="vote-com__n" data-comn="${c.id}">${(misCom[c.id] || "").length}/100</span></div>
+        <div class="vote-com__pie"><span class="vote-saved" data-comsaved="${c.id}"></span><span class="vote-com__n" data-comn="${c.id}">${(misCom[c.id] || "").length}/400</span></div>
       </div>
     </fieldset>`).join("");
 
@@ -172,7 +172,7 @@ function renderBallot(data) {
   form.querySelectorAll("[data-com]").forEach((ta) => {
     ta.dataset.guardado = ta.value;
     ta.addEventListener("input", () => {
-      form.querySelector(`[data-comn="${ta.dataset.com}"]`).textContent = `${ta.value.length}/100`;
+      form.querySelector(`[data-comn="${ta.dataset.com}"]`).textContent = `${ta.value.length}/400`;
       clearTimeout(timers[ta.dataset.com]);
       timers[ta.dataset.com] = setTimeout(() => guardarCom(ta), 900);
     });
