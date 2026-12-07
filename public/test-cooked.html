@@ -43,12 +43,14 @@ addEventListener("resize", fit); fit();
 
 // ---------- datos ----------
 const audio = new Audio("/presentacion/cooked.mp3");
-// golpes del audio (detectados del archivo) + relleno donde no hay golpes
-const ONSETS = [0.25,0.58,1.48,2.2,3.23,3.95,4.28,5.7,7.05,9.03,12.83,18.8,19.58,20.98,21.78,22.78,23.35,24.03,24.55,24.88,26.13,26.95,27.7,30.53,32.65,34.88,35.68,37.1,37.58,38.02];
-const CORTES = (() => { const c = [0, ...ONSETS]; const out = []; for (let i = 0; i < c.length; i++) { out.push(c[i]); const next = c[i + 1] ?? 38.5; for (let t = c[i] + 0.75; t < next - 0.35; t += 0.75) out.push(+t.toFixed(2)); } return out; })();
+// los 80 golpes del audio (detectados del archivo). Cada golpe a más de medio segundo del
+// último corte cambia de escena; los golpes más pegados le dan un sacudón a la escena actual.
+const GOLPES = [0.25,0.51,0.82,1.29,1.73,2.11,2.41,2.81,3.09,3.33,3.84,4.12,4.84,5.45,5.71,6.31,7.06,7.46,8.49,9.03,9.25,9.55,10.01,10.23,10.55,11.66,12.16,12.72,15.59,16.36,17.14,18.09,18.8,19.17,19.57,19.86,20.33,20.97,21.78,22.57,22.85,23.3,23.54,23.81,24.62,25.17,25.43,26.02,26.75,27.12,27.52,27.95,28.51,28.74,29.02,29.4,30.08,30.48,30.84,31.2,31.48,31.89,32.27,32.58,32.86,33.41,33.77,34.37,34.65,35.05,35.27,35.52,35.89,36.17,36.43,36.66,37.07,37.49,37.91,38.17];
+const EVENTOS = (() => { const out = [{ t: 0, corte: true }]; let ult = 0; for (const t of GOLPES) { const corte = t - ult >= 0.5; out.push({ t, corte }); if (corte) ult = t; } return out; })();
+const CORTES = EVENTOS.filter((e) => e.corte).map((e) => e.t);
 const FIN = 38.5;
 let fotos = [];
-const MEMES = ["NO PUEDE SER", "BRO 💀", "COCINADO", "¿ES ÉL?", "MODO COOKED", "-1000 AURA", "RATIO", "ESTÁ FRITO", "NI LOS RUSOS", "LITERALMENTE ÉL", "¿QUIÉN ES?", "SE VIENE", "WTF", "EMOTIONAL DAMAGE", "CERTIFIED COOKED", "HORAS DE PANTALLA: SÍ"];
+const MEMES = ["NO PUEDE SER", "BRO 💀", "COCINADO", "¿ES ÉL?", "MODO COOKED", "-1000 AURA", "RATIO", "HE'S COOKED", "IT'S SO OVER", "BRO IS COOKED", "SKILL ISSUE", "L + RATIO", "NO WAY 💀", "WELL DONE 🥩", "NI LOS RUSOS", "LITERALMENTE ÉL", "¿QUIÉN ES?", "SE VIENE", "WTF", "EMOTIONAL DAMAGE", "CERTIFIED COOKED", "HORAS DE PANTALLA: SÍ"];
 const EMOJIS = ["💀", "😂", "🔥", "🤡", "😭", "🗿", "📱", "🍳", "👀", "💯"];
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 const el = (cls, css = {}, html = "") => { const d = document.createElement("div"); d.className = cls; Object.assign(d.style, css); d.innerHTML = html; return d; };
@@ -89,7 +91,13 @@ const ESCENAS = [
 ];
 
 // ---------- motor ----------
-let corte = -1, raf = 0, temblor = 0, ultima = -1;
+let ev = -1, corte = -1, raf = 0, temblor = 0, ultima = -1;
+// golpe sin cambio de escena: zoom de golpe + sacudón + a veces flash
+function sacudon() {
+  temblor = 1;
+  const s = cam.firstChild; if (s) s.animate([{ transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 180, easing: "ease-out" });
+  if (Math.random() < .3) flashEl.animate([{ opacity: .5 }, { opacity: 0 }], { duration: 120 });
+}
 function escena(i) {
   const s = el("ly"); cam.innerHTML = ""; cam.append(s);
   let k; do { k = Math.floor(Math.random() * ESCENAS.length); } while (k === ultima && ESCENAS.length > 1); ultima = k;
@@ -101,7 +109,10 @@ function escena(i) {
 }
 function loop() {
   const t = audio.currentTime;
-  while (corte + 1 < CORTES.length && t >= CORTES[corte + 1]) { corte++; escena(corte); }
+  while (ev + 1 < EVENTOS.length && t >= EVENTOS[ev + 1].t) {
+    ev++;
+    if (EVENTOS[ev].corte) { corte++; escena(corte); } else sacudon();
+  }
   // temblor de cámara que decae + aberración de color
   temblor *= 0.9;
   const a = 6 + temblor * 30;
@@ -118,7 +129,7 @@ function terminar() {
 }
 function empezar() {
   document.getElementById("fin").style.display = "none";
-  corte = -1; audio.currentTime = 0; audio.volume = 1;
+  ev = -1; corte = -1; audio.currentTime = 0; audio.volume = 1;
   audio.play(); raf = requestAnimationFrame(loop);
 }
 document.getElementById("inicio").onclick = async (e) => { e.currentTarget.remove(); await cargarFotos(); empezar(); };
