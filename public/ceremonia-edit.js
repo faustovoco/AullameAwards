@@ -12,7 +12,8 @@
   var EVENTOS = (function () { var out = [{ t: 0, corte: true }], ult = 0; GOLPES.forEach(function (t) { var c = t - ult >= 0.5; out.push({ t: t, corte: c }); if (c) ult = t; }); return out; })();
   var NCORTES = EVENTOS.filter(function (e) { return e.corte; }).length;
   var FIN = 38.5;
-  var MEMES = ["NO PUEDE SER", "BRO 💀", "COCINADO", "¿ES ÉL?", "MODO COOKED", "-1000 AURA", "RATIO", "HE'S COOKED", "IT'S SO OVER", "BRO IS COOKED", "SKILL ISSUE", "L + RATIO", "NO WAY 💀", "WELL DONE 🥩", "NI LOS RUSOS", "LITERALMENTE ÉL", "¿QUIÉN ES?", "SE VIENE", "WTF", "EMOTIONAL DAMAGE", "CERTIFIED COOKED", "HORAS DE PANTALLA: SÍ"];
+  var MEMES = ["NO PUEDE SER", "BRO 💀", "COCINADO", "¿ES ÉL?", "MODO COOKED", "-1000 AURA", "RATIO", "HE'S COOKED", "IT'S SO OVER", "BRO IS COOKED", "SKILL ISSUE", "L + RATIO", "NO WAY 💀", "WELL DONE 🥩", "NI LOS RUSOS", "LITERALMENTE ÉL", "¿QUIÉN ES?", "SE VIENE", "WTF", "EMOTIONAL DAMAGE", "CERTIFIED COOKED", "HORAS DE PANTALLA: SÍ", "WHO IS BRO? 💀", "BRO WHO??", "WHO IS THIS GUY 🤨", "WHO IS BRO 😭"];
+  var WHO = ["who is bro? 💀", "who is bro 😭", "bro who??", "who is this guy 🤨", "who is bro??", "WHO IS BRO 💀", "nah who is bro"];
   var EMOJIS = ["💀", "😂", "🔥", "🤡", "😭", "🗿", "📱", "🍳", "👀", "💯"];
   var rnd = function (a, b) { return a + Math.random() * (b - a); };
   var pick = function (a) { return a[Math.floor(Math.random() * a.length)]; };
@@ -30,6 +31,8 @@
     "#aul-edit .ruido{position:absolute;inset:0;z-index:20;pointer-events:none;opacity:.22;mix-blend-mode:overlay;background-image:repeating-radial-gradient(circle at 17% 32%,#fff 0 1px,transparent 1px 3px),repeating-radial-gradient(circle at 71% 64%,#000 0 1px,transparent 1px 4px)}" +
     "#aul-edit .vin{position:absolute;inset:0;z-index:21;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75) 100%)}" +
     "#aul-edit .circulo{position:absolute;border:14px solid #ff1a1a;border-radius:50%;z-index:7;box-shadow:0 0 30px #ff1a1a}" +
+    "#aul-edit .who{position:absolute;z-index:9;padding:14px 34px 18px;background:#fff;color:#000;border-radius:22px;font-family:'Arial Black',Arial,sans-serif;font-weight:900;font-size:78px;line-height:1.05;white-space:nowrap;box-shadow:0 8px 0 rgba(0,0,0,.35)}" +
+    "#aul-edit svg.rojo{position:absolute;inset:0;width:1920px;height:1080px;z-index:8;overflow:visible;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 3px #000) drop-shadow(0 0 14px rgba(255,26,26,.7))}" +
     "#aul-flash{position:fixed;inset:0;background:#fff;z-index:2147483001;opacity:0;pointer-events:none}";
   document.head.appendChild(css);
 
@@ -40,7 +43,69 @@
   function fotoFull(src, extra) { return el("foto", Object.assign({ inset: "0", backgroundImage: bgi(src), filter: filtro() }, extra || {})); }
   function meme(txt, top) { return el("meme", { top: top + "px", transform: "rotate(" + rnd(-6, 6) + "deg)" }, txt); }
 
+  // círculo rojo "dibujado a mano" (+ flecha) alrededor de una cara
+  var NS = "http://www.w3.org/2000/svg";
+  function trazo(svg, d, ms, delay, ancho) {
+    var p = document.createElementNS(NS, "path");
+    p.setAttribute("d", d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "#ff1a1a");
+    p.setAttribute("stroke-width", ancho || 18); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round");
+    p.setAttribute("pathLength", "1"); p.style.strokeDasharray = "1"; p.style.strokeDashoffset = "1";
+    svg.appendChild(p);
+    p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: ms, delay: delay || 0, easing: "ease-out", fill: "forwards" });
+  }
+  function circuloRojo(s, cx, cy, rx, ry, conFlecha) {
+    var svg = s.querySelector("svg.rojo");
+    if (!svg) { svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "rojo"); svg.setAttribute("viewBox", "0 0 1920 1080"); s.append(svg); }
+    // elipse imperfecta: arranca arriba a la derecha y se pasa un poco (como a mano)
+    var pts = [], a0 = rnd(-1.9, -1.2), vuelta = Math.PI * 2 + rnd(0.35, 0.7), n = 34, rot = rnd(-0.25, 0.25);
+    for (var k = 0; k <= n; k++) {
+      var a = a0 + vuelta * k / n, w = 1 + Math.sin(a * 3 + rot * 7) * 0.05 + (k / n) * 0.09;
+      var x = Math.cos(a) * rx * w, y = Math.sin(a) * ry * w;
+      pts.push((cx + x * Math.cos(rot) - y * Math.sin(rot)).toFixed(1) + " " + (cy + x * Math.sin(rot) + y * Math.cos(rot)).toFixed(1));
+    }
+    trazo(svg, "M" + pts.join(" L"), 230);
+    if (conFlecha) {
+      var lado = cx > 960 ? -1 : 1, ex = cx + lado * (rx + 40), ey = cy + ry * 0.55;
+      var sx = ex + lado * rnd(330, 430), sy = ey + rnd(200, 300);
+      trazo(svg, "M" + sx + " " + sy + " Q" + (sx + ex) / 2 + " " + (ey - 20) + " " + ex + " " + ey, 170, 170, 20);
+      var ang = Math.atan2(ey - (ey - 20), ex - (sx + ex) / 2), L = 60;
+      var h1 = (ex - L * Math.cos(ang - 0.5)) + " " + (ey - L * Math.sin(ang - 0.5)), h2 = (ex - L * Math.cos(ang + 0.5)) + " " + (ey - L * Math.sin(ang + 0.5));
+      trazo(svg, "M" + h1 + " L" + ex + " " + ey + " L" + h2, 90, 330, 20);
+      return { x: sx, y: sy };
+    }
+  }
+  function who(s, x, y, txt, delay) {
+    var b = el("who", { left: x + "px", top: y + "px", transform: "translate(-50%,-50%) rotate(" + rnd(-4, 4) + "deg)", opacity: 0 }, txt || pick(WHO));
+    s.append(b);
+    b.animate([{ opacity: 0, transform: b.style.transform + " scale(1.6)" }, { opacity: 1, transform: b.style.transform + " scale(1)" }], { duration: 160, delay: delay || 0, fill: "forwards" });
+  }
+
   var ESCENAS = [
+    // WHO IS BRO: foto entera, zoom lento, círculo en la cara + flecha + cartel
+    function (s) {
+      var f = fotoFull(pick(fotos)); s.append(f);
+      f.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }], { duration: 1400, fill: "forwards" });
+      var cx = rnd(860, 1060), cy = rnd(400, 470), p = circuloRojo(s, cx, cy, rnd(250, 300), rnd(290, 340), true);
+      who(s, Math.max(380, Math.min(1540, p.x)), Math.min(960, p.y + 70), null, 320);
+    },
+    // WHO IS BRO: grilla de todos y uno marcado
+    function (s) {
+      s.style.background = "#000";
+      var L = fotos.slice(0, 8), k0 = Math.floor(Math.random() * L.length);
+      L.forEach(function (src, k) { s.append(el("foto", { left: (k % 4) * 480 + "px", top: Math.floor(k / 4) * 540 + "px", width: "480px", height: "540px", backgroundImage: bgi(src), filter: k === k0 ? "saturate(1.8) contrast(1.25) brightness(1.1)" : "grayscale(1) brightness(.55)" })); });
+      var cx = (k0 % 4) * 480 + 240, cy = Math.floor(k0 / 4) * 540 + 230;
+      circuloRojo(s, cx, cy, 170, 200);
+      who(s, Math.max(330, Math.min(1590, cx)), cy > 540 ? cy - 300 : cy + 300, null, 230);
+    },
+    // varios círculos sobre la misma foto
+    function (s) {
+      s.append(fotoFull(pick(fotos)));
+      circuloRojo(s, rnd(820, 1100), rnd(400, 470), 260, 310);
+      var t1 = setTimeout(function () { circuloRojo(s, rnd(300, 600), rnd(650, 850), 150, 120); }, 180);
+      var t2 = setTimeout(function () { circuloRojo(s, rnd(1350, 1650), rnd(600, 850), 140, 130); }, 330);
+      who(s, 960, 120, pick(["WHO IS BRO?? 💀", "BRO WHO??", "who is bro 😭"]), 120);
+    },
+
     function (s) { var f = fotoFull(pick(fotos)); s.append(f); f.animate([{ transform: "scale(1.7) rotate(-4deg)" }, { transform: "scale(1.05) rotate(1deg)" }], { duration: 260, easing: "cubic-bezier(.2,1.6,.4,1)", fill: "forwards" }); if (Math.random() < .6) s.append(meme(pick(MEMES), Math.random() < .5 ? 60 : 850)); },
     function (s) { fotos.slice(0, 8).forEach(function (src, k) { var f = el("foto", { left: (k % 4) * 480 + "px", top: Math.floor(k / 4) * 540 + "px", width: "480px", height: "540px", backgroundImage: bgi(src), filter: filtro() }); s.append(f); f.animate([{ opacity: 0, transform: "scale(1.4)" }, { opacity: 1, transform: "scale(1)" }], { duration: 160, delay: k * 45, fill: "backwards" }); }); s.append(meme("¿QUIÉN ES?", 440)); },
     function (s) { s.append(fotoFull(pick(fotos))); var c = el("circulo", { left: rnd(560, 960) + "px", top: rnd(160, 420) + "px", width: "380px", height: "380px" }); s.append(c); c.animate([{ transform: "scale(3)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 220, fill: "forwards" }); s.append(meme(pick(["ACÁ 👇", "LO VISTE?", "ES ÉL", "MIRÁ"]), 860)); },
@@ -61,7 +126,7 @@
   function escena(i) {
     var s = el("ly"); cam.innerHTML = ""; cam.append(s);
     var k; do { k = Math.floor(Math.random() * ESCENAS.length); } while (k === ultima); ultima = k;
-    if (i === 0 || i === NCORTES - 1) k = 1;
+    if (i === 0 || i === NCORTES - 1) k = 4;
     ESCENAS[k](s);
     temblor = 1;
     if (Math.random() < .45) flashEl.animate([{ opacity: .85 }, { opacity: 0 }], { duration: 180 });
@@ -175,6 +240,16 @@
 
   window.__aullameEdit = {
     precargar: function (f) { (f || []).forEach(function (src) { if (src) { var i = new Image(); i.src = src; } }); },
+    // solo para probar una escena quieta (no se usa en la ceremonia)
+    muestra: function (f, k) {
+      fotos = (f && f.length) ? f.slice() : [""];
+      var r = document.getElementById("aul-muestra"); if (r) r.remove();
+      r = el(""); r.id = "aul-edit"; r.setAttribute("id", "aul-edit"); r.dataset.muestra = "1";
+      var s2 = el("st"), c2 = el("cam"); s2.append(c2); r.append(s2); document.body.appendChild(r);
+      var sc = Math.min(innerWidth / 1920, innerHeight / 1080); s2.style.transform = "translate(-50%,-50%) scale(" + sc + ")";
+      var ly = el("ly"); c2.append(ly); ESCENAS[k](ly);
+      return function () { r.remove(); };
+    },
     iniciar: function (f, alTerminar) {
       if (on) return;
       fotos = (f && f.length) ? f.slice() : [""];
