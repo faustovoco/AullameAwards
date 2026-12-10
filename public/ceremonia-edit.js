@@ -12,7 +12,7 @@
   var EVENTOS = (function () { var out = [{ t: 0, corte: true }], ult = 0; GOLPES.forEach(function (t) { var c = t - ult >= 0.5; out.push({ t: t, corte: c }); if (c) ult = t; }); return out; })();
   var NCORTES = EVENTOS.filter(function (e) { return e.corte; }).length;
   var FIN = 38.5;
-  var MEMES = ["NO PUEDE SER", "BRO 💀", "COCINADO", "¿ES ÉL?", "MODO COOKED", "-1000 AURA", "RATIO", "HE'S COOKED", "IT'S SO OVER", "BRO IS COOKED", "SKILL ISSUE", "L + RATIO", "NO WAY 💀", "WELL DONE 🥩", "NI LOS RUSOS", "LITERALMENTE ÉL", "¿QUIÉN ES?", "SE VIENE", "WTF", "EMOTIONAL DAMAGE", "CERTIFIED COOKED", "HORAS DE PANTALLA: SÍ", "WHO IS BRO? 💀", "BRO WHO??", "WHO IS THIS GUY 🤨", "WHO IS BRO 😭"];
+  var MEMES = ["NO PUEDE SER", "BRO 💀", "COOKED", "¿ES ÉL?", "MODO COOKED", "-1000 AURA", "RATIO", "HE'S COOKED", "IT'S SO OVER", "BRO IS COOKED", "SKILL ISSUE", "L + RATIO", "NO WAY 💀", "WELL DONE 🥩", "NI LOS RUSOS", "LITERALMENTE ÉL", "¿QUIÉN ES?", "SE VIENE", "WTF", "EMOTIONAL DAMAGE", "CERTIFIED COOKED", "HORAS DE PANTALLA: SÍ", "WHO IS BRO? 💀", "BRO WHO??", "WHO IS THIS GUY 🤨", "WHO IS BRO 😭"];
   var WHO = ["who is bro? 💀", "who is bro 😭", "bro who??", "who is this guy 🤨", "who is bro??", "WHO IS BRO 💀", "nah who is bro"];
   var EMOJIS = ["💀", "😂", "🔥", "🤡", "😭", "🗿", "📱", "🍳", "👀", "💯"];
   var rnd = function (a, b) { return a + Math.random() * (b - a); };
@@ -203,7 +203,7 @@
   // Lluvia shitpost para el ganador (en vez del confeti): emojis y palabras que caen girando,
   // más una explosión de emojis desde el centro.
   var LL_EMOJIS = ["💀", "😂", "🔥", "🤡", "😭", "🗿", "🍳", "👀", "💯", "🥩", "🫡", "😵‍💫", "🤣", "☠️", "🧑‍🍳", "🍗"];
-  var LL_PALABRAS = ["COOKED", "HE'S COOKED", "BRO 💀", "IT'S SO OVER", "WELL DONE", "-1000 AURA", "SKILL ISSUE", "L + RATIO", "NO WAY", "COCINADO", "WTF", "EMOTIONAL DAMAGE", "CERTIFIED COOKED", "RATIO", "GG", "F"];
+  var LL_PALABRAS = ["COOKED", "HE'S COOKED", "BRO 💀", "IT'S SO OVER", "WELL DONE", "-1000 AURA", "SKILL ISSUE", "L + RATIO", "NO WAY", "COOKED", "WTF", "EMOTIONAL DAMAGE", "CERTIFIED COOKED", "RATIO", "GG", "F"];
   var COLORES = ["#fff", "#ffe600", "#ff3b3b", "#00ff6a", "#2fd0c4", "#ff4fd8"];
   var llCss = document.createElement("style");
   llCss.textContent = "#aul-lluvia{position:fixed;inset:0;z-index:2147481000;pointer-events:none;overflow:hidden}" +
