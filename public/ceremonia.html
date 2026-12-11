@@ -50,8 +50,10 @@ function stopSong(){npOcultar();if(!song)return;var a=song;song=null;songKey=nul
 (function f(){var t=(performance.now()-t0)/600;a.volume=Math.max(0,v0*(1-t));if(t<1)requestAnimationFrame(f);else a.pause();})();}
 var edS=document.createElement('script');edS.src='/ceremonia-edit.js';edS.onload=function(){window.__aullameEdit.precargar(fotosEdit());};(document.head||document.documentElement).appendChild(edS);
 var ruS=document.createElement('script');ruS.src='/ceremonia-ruleta.js';(document.head||document.documentElement).appendChild(ruS);
+var deS=document.createElement('script');deS.src='/ceremonia-desempate.js';(document.head||document.documentElement).appendChild(deS);
 function fotosEdit(){var M=window.AULLAME_MIEMBROS||{},o=[];Object.keys(M).forEach(function(k){if(/^m[0-9]+$/.test(k)&&M[k]&&M[k].foto)o.push(M[k].foto);});return o;}
 window.__aullamePaso=function(p,premio){
+window.__aullamePasoActual={p:p,premio:premio};
 if(window.__aullameRuleta)window.__aullameRuleta.paso(p.t==='ruleta');
 curI=p.i;
 // la pausa con G dura solo esa terna: al pasar a otro premio la música vuelve sola
@@ -76,6 +78,8 @@ setTimeout(function(){if(song!==a)return;bgPausar();if(!gPausa)a.play().catch(fu
 (function f(){if(song!==a)return;var t=a.currentTime-ini;
 a.volume=Math.max(0,Math.min(1,t/0.8,(dur-t)/1.5))*gMul;
 if(t<dur&&!a.ended)requestAnimationFrame(f);else{a.pause();song=null;songKey=null;npOcultar();bgSeguir();}})();},completa?0:700);});}
+// desempate en vivo: suena el tramo del ganador del desempate (sigue en el podio)
+window.__aullameTocarId=function(id){var M=window.AULLAME_MIEMBROS||{},a=window.__aullamePasoActual;stopSong();tocar(M[id],a&&a.p?a.p.i:'des',false);};
 // la ruleta: al frenar suena la canción del organizador y sigue hasta el final
 window.__aullameTocarDe=function(nombre){var M=window.AULLAME_MIEMBROS||{};for(var k in M){if(M[k]&&String(M[k].nombre||'').toLowerCase()===String(nombre).toLowerCase()){stopSong();tocar(M[k],'ruleta',true);return;}}};
 function ids(arr,key){return(arr&&arr.length)?arr:(key?String(key).split('+').filter(Boolean):[]);}

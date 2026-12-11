@@ -14,6 +14,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import sharp from "sharp";
 import ffmpegPath from "ffmpeg-static";
+import QRCode from "qrcode";
 import { migrateContent, currentEdition, mesCode, MES_ORDER } from "../src/migrate.js";
 
 // ffmpeg async (no bloquea el server mientras transcodea un video)
@@ -599,6 +600,97 @@ app.get("/api/admin/empates", requireAdmin, (req, res) => {
       return { integrantes: ids.length, conPremio, sinPremio: ids.length - conPremio, sinPremioNombres };
     })(),
   });
+});
+
+// ---------- DESEMPATE EN VIVO (durante la ceremonia) ----------
+// El host aprieta H en un premio empatado: se abre una votación SOLO entre los
+// empatados. Votan todos menos los empatados, desde el celular (QR). Es anónimo:
+// se guarda quién ya votó (para que no repita) y aparte cuántos votos tiene cada uno.
+// El resultado solo se entrega al cerrar.
+function desempatePublico(votes, content, token) {
+  const d = votes.desempate;
+  const members = content.members || [];
+  const byId = Object.fromEntries(members.map((m) => [m.id, m]));
+  if (!d || !d.abierto) return { abierto: false };
+  const elegibles = (votes.voters || []).filter((v) => d.elegibles.includes(v.id));
+  const yo = token ? elegibles.find((v) => v.token === token) : null;
+  return {
+    abierto: true, ronda: d.ronda, premio: d.premio,
+    candidatos: d.candidatos.map((id) => ({ id, nombre: (byId[id] || {}).nombre || id, apodo: String((byId[id] || {}).apodo || "").split(",")[0].trim(), foto: (byId[id] || {}).foto || "" })),
+    votaron: Object.keys(d.yaVotaron).length, total: elegibles.length,
+    // para el que entra sin su link: elige su nombre (solo los que pueden votar y todavía no votaron)
+    nombres: elegibles.map((v) => ({ id: v.id, nombre: v.name, voto: !!d.yaVotaron[v.id] })),
+    yo: yo ? { id: yo.id, nombre: yo.name, voto: !!d.yaVotaron[yo.id] } : null,
+    tokenInvalido: !!token && !yo && !(votes.voters || []).some((v) => v.token === token) ? true : undefined,
+    soyEmpatado: !!token && !yo && (votes.voters || []).some((v) => v.token === token) ? true : undefined,
+  };
+}
+app.get("/api/desempate", (req, res) => {
+  res.json(desempatePublico(readJSON(VOTES_FILE, {}), readContent(), String(req.query.t || "")));
+});
+app.post("/api/desempate/votar", (req, res) => {
+  const votes = readJSON(VOTES_FILE, {});
+  const d = votes.desempate;
+  if (!d || !d.abierto) return res.status(409).json({ error: "El desempate ya cerró" });
+  const { t, voterId, id } = req.body || {};
+  const voter = (votes.voters || []).find((v) => (t && v.token === t) || (!t && voterId && v.id === voterId));
+  if (!voter) return res.status(404).json({ error: "No te encontré en la lista" });
+  if (!d.elegibles.includes(voter.id)) return res.status(403).json({ error: "Estás en el empate: esta no la votás vos 😉" });
+  if (d.yaVotaron[voter.id]) return res.status(409).json({ error: "Ya votaste" });
+  if (!d.candidatos.includes(id)) return res.status(400).json({ error: "Opción inválida" });
+  d.yaVotaron[voter.id] = true;
+  d.conteo[id] = (d.conteo[id] || 0) + 1;
+  writeJSON(VOTES_FILE, votes);
+  res.json({ ok: true });
+});
+// QR con el link del desempate (el dominio sale del pedido: sirve en local y online)
+app.get("/api/desempate/qr.svg", async (req, res) => {
+  const proto = req.get("x-forwarded-proto") || req.protocol;
+  const host = req.get("x-forwarded-host") || req.get("host");
+  const url = String(req.query.u || `${proto}://${host}/desempate.html`);
+  const svg = await QRCode.toString(url, { type: "svg", margin: 1, color: { dark: "#0a1315", light: "#ffffff" } });
+  res.type("image/svg+xml").set("Cache-Control", "no-store").send(svg);
+});
+app.post("/api/admin/desempate/abrir", requireAdmin, (req, res) => {
+  const votes = readJSON(VOTES_FILE, {});
+  const members = readContent().members || [];
+  const ids = new Set(members.map((m) => m.id));
+  const candidatos = [...new Set(((req.body && req.body.candidatos) || []).filter((id) => ids.has(id)))];
+  if (candidatos.length < 2) return res.status(400).json({ error: "Hacen falta al menos 2 empatados" });
+  const elegibles = (votes.voters || []).filter((v) => !candidatos.includes(v.memberId)).map((v) => v.id);
+  const prev = votes.desempate;
+  votes.desempate = {
+    abierto: true, premio: String((req.body && req.body.premio) || ""), candidatos, elegibles,
+    ronda: prev && prev.premio === req.body.premio ? (prev.ronda || 1) + 1 : 1,
+    yaVotaron: {}, conteo: {}, abiertoEn: new Date().toISOString(),
+  };
+  writeJSON(VOTES_FILE, votes);
+  res.json({ ok: true, total: elegibles.length });
+});
+app.get("/api/admin/desempate", requireAdmin, (req, res) => {
+  const d = readJSON(VOTES_FILE, {}).desempate;
+  if (!d) return res.json({ abierto: false });
+  res.json({ abierto: !!d.abierto, premio: d.premio, votaron: Object.keys(d.yaVotaron || {}).length, total: (d.elegibles || []).length,
+    ...(d.abierto ? {} : { resultado: d.resultado || null }) });
+});
+app.post("/api/admin/desempate/cerrar", requireAdmin, (req, res) => {
+  const votes = readJSON(VOTES_FILE, {});
+  const d = votes.desempate;
+  if (!d) return res.status(404).json({ error: "No hay desempate" });
+  if (d.abierto) {
+    const max = Math.max(0, ...d.candidatos.map((id) => d.conteo[id] || 0));
+    const ganadores = max > 0 ? d.candidatos.filter((id) => (d.conteo[id] || 0) === max) : d.candidatos.slice();
+    const perdedores = d.candidatos.filter((id) => !ganadores.includes(id));
+    d.abierto = false;
+    d.resultado = { ganadores, perdedores, votos: d.candidatos.map((id) => d.conteo[id] || 0), votaron: Object.keys(d.yaVotaron).length };
+    writeJSON(VOTES_FILE, votes);
+  }
+  res.json({ ok: true, resultado: d.resultado });
+});
+app.post("/api/admin/desempate/cancelar", requireAdmin, (req, res) => {
+  const votes = readJSON(VOTES_FILE, {});
+  if (votes.desempate) { votes.desempate.abierto = false; votes.desempate.cancelado = true; writeJSON(VOTES_FILE, votes); }
+  res.json({ ok: true });
 });
 
 // ---------- PRESENTACIÓN: "¿Qué pasó este año?" (collages de cada mes) ----------

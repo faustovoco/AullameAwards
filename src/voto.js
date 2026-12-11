@@ -34,6 +34,12 @@ async function main() {
   if (!token) {
     return shell(`<div class="vote-head"><h1>🐺</h1><p class="vote-msg">Falta tu link personal de votación.</p></div>`);
   }
+  // desempate en vivo abierto: el link personal lleva directo a votarlo (sin elegir nombre)
+  try {
+    localStorage.setItem("aullame_token", token);
+    const d = await fetch("/api/desempate", { cache: "no-store" }).then((r) => r.json());
+    if (d && d.abierto) { location.replace(`/desempate.html?t=${encodeURIComponent(token)}`); return; }
+  } catch {}
   let data;
   try {
     const r = await fetch(`/api/ballot/${encodeURIComponent(token)}`);

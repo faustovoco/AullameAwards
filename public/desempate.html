@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071012">
+<title>Desempate · Aullame Awards</title>
+<link rel="icon" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Lora:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --oro: #e8c874; --turq: #2fd0c4; --crema: #ece7db; --gris: #8fa09e; --bg: #071012; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; background: radial-gradient(ellipse at 50% 0%, #10262a 0%, var(--bg) 60%); color: var(--crema); font-family: Lora, Georgia, serif; }
+  body { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: 28px 18px 40px; }
+  .marco { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 18px; }
+  .kicker { font-size: 12px; letter-spacing: .38em; text-transform: uppercase; color: var(--turq); text-align: center; }
+  h1 { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 500; font-size: 40px; line-height: 1.02; margin: 0; text-align: center; }
+  .premio { font-size: 13px; letter-spacing: .3em; text-transform: uppercase; color: var(--oro); text-align: center; }
+  .linea { width: 120px; height: 1px; background: var(--oro); opacity: .6; margin: 2px auto; }
+  p { margin: 0; color: var(--gris); font-size: 16px; line-height: 1.5; text-align: center; }
+  .cands { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .cands.uno { grid-template-columns: 1fr; }
+  .cand { background: #0a1517; border: 1px solid rgba(232, 200, 116, .35); padding: 8px 8px 12px; display: flex; flex-direction: column; gap: 10px; align-items: center; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; color: inherit; font: inherit; }
+  .cand img, .cand .sinfoto { width: 100%; aspect-ratio: 1; object-fit: cover; object-position: 50% 22%; display: block; background: #13272a; }
+  .cand .n { font-family: "Cormorant Garamond", Georgia, serif; font-size: 26px; line-height: 1; }
+  .cand .a { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--oro); min-height: 13px; }
+  .cand.sel { border-color: var(--oro); box-shadow: 0 0 0 2px var(--oro), 0 0 40px rgba(232, 200, 116, .25); transform: scale(1.02); }
+  .btn { width: 100%; padding: 17px; border: 0; background: var(--oro); color: #0a1315; font: 600 17px Lora, Georgia, serif; letter-spacing: .04em; cursor: pointer; }
+  .btn:disabled { opacity: .35; }
+  .nombres { display: flex; flex-direction: column; gap: 8px; }
+  .nombres button { padding: 15px; background: #0a1517; border: 1px solid rgba(232, 200, 116, .3); color: var(--crema); font: 18px Lora, Georgia, serif; cursor: pointer; }
+  .nombres button:disabled { opacity: .35; text-decoration: line-through; }
+  .ok { font-size: 64px; text-align: center; }
+  .cont { font-size: 13px; letter-spacing: .26em; text-transform: uppercase; color: var(--gris); text-align: center; }
+  .err { color: #ff9b8f; }
+  .chico { font-size: 13px; }
+  a { color: var(--oro); }
+</style>
+</head>
+<body>
+<div class="marco" id="app"><p>Cargando…</p></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var token = q.get("t") || localStorage.getItem("aullame_token") || "";
+  if (q.get("t")) localStorage.setItem("aullame_token", q.get("t"));
+  var app = document.getElementById("app");
+  var estado = null, elegido = null, enviando = false, error = "";
+  var yoId = null; // si entró sin link: el nombre que eligió
+
+  function clave(d) { return "aul_des_" + d.premio + "_" + d.ronda; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function cab(d, titulo) {
+    return '<div class="kicker">Aullame Awards · en vivo</div>' +
+      '<h1>' + titulo + '</h1>' +
+      (d && d.premio ? '<div class="premio">' + esc(d.premio) + '</div>' : '') + '<div class="linea"></div>';
+  }
+
+  var ultimo = "";
+  function poner(h) { if (h === ultimo) return false; ultimo = h; app.innerHTML = h; return true; }
+  function pintar() {
+    var d = estado;
+    if (!d) return;
+    if (!d.abierto) {
+      poner(cab(null, "Desempate") + '<p>Ahora no hay ningún desempate abierto.</p><p class="chico">Dejá esta página abierta: cuando el host lo abra, aparece solo. 🐺</p>');
+      return;
+    }
+    var ya = localStorage.getItem(clave(d)) === "1" || (d.yo && d.yo.voto);
+    if (ya) {
+      poner(cab(d, "¡Listo!") + '<div class="ok">✅</div><p>Tu voto ya está. Es anónimo: nadie sabe a quién votaste.</p><div class="cont">Votaron ' + d.votaron + ' de ' + d.total + '</div><p class="chico">Mirá la pantalla 👀</p>');
+      return;
+    }
+    if (d.soyEmpatado) {
+      poner(cab(d, "Estás en el empate") + '<div class="ok">😉</div><p>Este desempate lo deciden los demás. Vos solo mirá la pantalla.</p><div class="cont">Votaron ' + d.votaron + ' de ' + d.total + '</div>');
+      return;
+    }
+    if (!d.yo && !yoId) {
+      var h = cab(d, "¿Quién sos?") + '<p>Elegí tu nombre para votar. Tu voto sigue siendo anónimo.</p><div class="nombres">';
+      d.nombres.forEach(function (n) { h += '<button data-yo="' + esc(n.id) + '"' + (n.voto ? " disabled" : "") + '>' + esc(n.nombre) + (n.voto ? " · ya votó" : "") + '</button>'; });
+      h += '</div><p class="chico">Los empatados no aparecen: no votan en su propio desempate.</p>';
+      if (!poner(h)) return;
+      app.querySelectorAll("[data-yo]").forEach(function (b) { b.onclick = function () { yoId = b.getAttribute("data-yo"); error = ""; pintar(); }; });
+      return;
+    }
+    var nombreYo = d.yo ? d.yo.nombre : ((d.nombres.filter(function (n) { return n.id === yoId; })[0] || {}).nombre || "");
+    var h2 = cab(d, "¿Quién se lo lleva?") + '<p>' + (nombreYo ? esc(nombreYo) + ", tocá" : "Tocá") + ' a quien querés que gane.</p>' +
+      '<div class="cands' + (d.candidatos.length === 1 ? " uno" : "") + '">';
+    d.candidatos.forEach(function (c) {
+      h2 += '<button class="cand' + (elegido === c.id ? " sel" : "") + '" data-c="' + esc(c.id) + '">' +
+        (c.foto ? '<img src="' + esc(c.foto) + '" alt="">' : '<div class="sinfoto"></div>') +
+        '<div class="n">' + esc(c.nombre) + '</div><div class="a">' + esc(c.apodo) + '</div></button>';
+    });
+    var cn = (d.candidatos.filter(function (c) { return c.id === elegido; })[0] || {}).nombre;
+    h2 += '</div><button class="btn" id="votar"' + (!elegido || enviando ? " disabled" : "") + '>' + (cn ? "Votar a " + esc(cn) : "Elegí a uno") + '</button>' +
+      (error ? '<p class="err">' + esc(error) + '</p>' : '') +
+      (!d.yo ? '<p class="chico"><a href="#" id="cambiar">No soy ' + esc(nombreYo) + '</a></p>' : '') +
+      '<div class="cont">Votaron ' + d.votaron + ' de ' + d.total + '</div>';
+    if (!poner(h2)) return;
+    app.querySelectorAll("[data-c]").forEach(function (b) { b.onclick = function () { elegido = b.getAttribute("data-c"); pintar(); }; });
+    var cb = document.getElementById("cambiar"); if (cb) cb.onclick = function (e) { e.preventDefault(); yoId = null; elegido = null; pintar(); };
+    document.getElementById("votar").onclick = votar;
+  }
+
+  function votar() {
+    if (!elegido || enviando) return;
+    enviando = true; error = ""; pintar();
+    var body = token && estado.yo ? { t: token, id: elegido } : { voterId: yoId, id: elegido };
+    fetch("/api/desempate/votar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        enviando = false;
+        if (x.ok || /ya votaste/i.test(x.j.error || "")) { localStorage.setItem(clave(estado), "1"); }
+        else error = x.j.error || "No se pudo votar";
+        cargar();
+      })
+      .catch(function () { enviando = false; error = "Sin conexión. Probá de nuevo."; pintar(); });
+  }
+
+  var firma = "";
+  function cargar() {
+    fetch("/api/desempate?t=" + encodeURIComponent(token), { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        // si cambió de ronda o de premio, se limpia lo elegido
+        var f = d.abierto ? d.premio + "|" + d.ronda : "";
+        if (f !== firma) { firma = f; elegido = null; yoId = null; error = ""; }
+        estado = d;
+        // no repintar mientras elige (solo actualiza el contador)
+        var cont = app.querySelector(".cont");
+        if (cont && d.abierto && app.querySelector("[data-c]") && !enviando && localStorage.getItem(clave(d)) !== "1") { cont.textContent = "Votaron " + d.votaron + " de " + d.total; return; }
+        pintar();
+      })
+      .catch(function () {});
+  }
+  cargar();
+  setInterval(cargar, 2000);
+})();
+</script>
+</body>
+</html>
