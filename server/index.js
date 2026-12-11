@@ -661,11 +661,12 @@ app.post("/api/admin/desempate/abrir", requireAdmin, (req, res) => {
   const prev = votes.desempate;
   // si la presentación se recargó (o se volvió a apretar H) con el mismo desempate, se RETOMA:
   // no se pierden los votos que ya entraron. Para empezar de cero: Esc (cancela) y H.
-  const mismo = prev && !prev.cancelado && prev.premio === String((req.body && req.body.premio) || "") &&
+  const mismo = prev && !prev.cancelado && !!prev.demo === !!(votes.demo && votes.demo.on) && prev.premio === String((req.body && req.body.premio) || "") &&
     prev.candidatos.length === candidatos.length && prev.candidatos.every((id) => candidatos.includes(id));
   if (mismo && prev.abierto) return res.json({ ok: true, retomado: true, total: prev.elegibles.length, votaron: Object.keys(prev.yaVotaron || {}).length });
   if (mismo && prev.resultado && !(req.body && req.body.nuevaRonda)) return res.json({ ok: true, cerrado: true, total: prev.elegibles.length, resultado: prev.resultado });
   votes.desempate = {
+    demo: !!(votes.demo && votes.demo.on),
     abierto: true, premio: String((req.body && req.body.premio) || ""), candidatos, elegibles,
     ronda: prev && prev.premio === req.body.premio ? (prev.ronda || 1) + 1 : 1,
     yaVotaron: {}, conteo: {}, abiertoEn: new Date().toISOString(),
@@ -730,14 +731,28 @@ function demoBallots() {
   const ed = currentEdition(content) || { categorias: [] };
   const members = content.members || [];
   const ballots = {};
-  for (const voter of members) {
-    const b = {};
-    for (const cat of ed.categorias || []) {
-      if (cat.dato) continue;
-      const otros = members.filter((m) => m.id !== voter.id);
-      b[cat.id] = otros[Math.floor(Math.random() * otros.length)].id;
-    }
-    ballots["demo-" + voter.id] = b;
+  members.forEach((v) => { ballots["demo-" + v.id] = {}; });
+  // votos inventados al azar (NO son los reales). Para poder ensayar el desempate,
+  // siempre hay empates: el 1° y el 3° premio votado con 2 empatados y el 2° con 3.
+  const votados = (ed.categorias || []).filter((c) => !c.dato);
+  const quiero = {};
+  if (votados[0]) quiero[votados[0].id] = 2;
+  if (votados[1]) quiero[votados[1].id] = 3;
+  if (votados[2]) quiero[votados[2].id] = 2;
+  const sortear = () => Object.fromEntries(members.map((v) => {
+    const otros = members.filter((m) => m.id !== v.id);
+    return [v.id, otros[Math.floor(Math.random() * otros.length)].id];
+  }));
+  const empatanArriba = (votos) => {
+    const n = {}; Object.values(votos).forEach((id) => { n[id] = (n[id] || 0) + 1; });
+    const max = Math.max(...Object.values(n));
+    return Object.values(n).filter((x) => x === max).length;
+  };
+  for (const cat of votados) {
+    let votos = sortear();
+    const k = quiero[cat.id];
+    for (let i = 0; k && i < 20000 && empatanArriba(votos) !== k; i++) votos = sortear();
+    for (const [vid, id] of Object.entries(votos)) ballots["demo-" + vid][cat.id] = id;
   }
   return ballots;
 }
@@ -756,8 +771,10 @@ app.post("/api/admin/demo", requireAdmin, (req, res) => {
   const votes = readJSON(VOTES_FILE, {});
   const on = !!(req.body && req.body.on);
   const prev = votes.demo || {};
-  const ballots = on && (req.body.regenerar || !prev.ballots) ? demoBallots() : prev.ballots;
+  const ballots = on && (req.body.regenerar || !prev.ballots || !prev.on) ? demoBallots() : prev.ballots;
   votes.demo = { on, ballots: on ? ballots : null };
+  // el desempate del ensayo no queda guardado para la noche real
+  if (votes.desempate && votes.desempate.demo) delete votes.desempate;
   writeJSON(VOTES_FILE, votes);
   res.json({ ok: true, demo: on, results: on ? computeResults(ballots) : [] });
 });
