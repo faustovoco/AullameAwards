@@ -113,21 +113,22 @@
 
   function aplicar(res) {
     // actualiza el premio en memoria: el podio, el palmarés y la canción ya usan al ganador
-    var g = res.ganadores || [];
-    if (g.length !== 1) return;
-    var w = g[0], perd = res.perdedores || [];
+    // triple empate: si 2 de 3 vuelven a empatar, comparten el premio esos 2 y el otro pasa a segundo
+    var g = res.ganadores || [], perd = res.perdedores || [];
+    if (!g.length || !perd.length) return; // empataron todos otra vez: queda como estaba
     var seg = (premio.segundos && premio.segundos.length) ? premio.segundos : String(premio.segundo || "").split("+").filter(Boolean);
-    premio.ganadores = [w]; premio.ganador = w; premio.cancionDe = w;
-    seg = seg.filter(function (id) { return id !== w && perd.indexOf(id) < 0; });
+    premio.ganadores = g.slice(); premio.ganador = g.join("+");
+    if (g.indexOf(premio.cancionDe) < 0) premio.cancionDe = g[Math.floor(Math.random() * g.length)];
+    seg = seg.filter(function (id) { return g.indexOf(id) < 0 && perd.indexOf(id) < 0; });
     premio.terceros = seg.slice(); premio.tercero = seg.join("+");
     premio.segundos = perd.slice(); premio.segundo = perd.join("+");
     premio.desempatado = true;
     // los segundos ahora son los que perdieron el desempate: si son varios, nombre combinado
     var MM = window.AULLAME_MIEMBROS || {};
-    [premio.segundo, premio.tercero].forEach(function (k) {
+    [premio.ganador, premio.segundo, premio.tercero].forEach(function (k) {
       if (k && k.indexOf("+") >= 0 && !MM[k]) {
         var L = k.split("+"), nom = L.map(function (id) { return (MM[id] || {}).nombre || id; });
-        MM[k] = Object.assign({}, MM[L[0]] || {}, { nombre: nom.slice(0, -1).join(", ") + " & " + nom[nom.length - 1], apodo: "¡Empate!" });
+        MM[k] = Object.assign({}, MM[k === premio.ganador ? premio.cancionDe : L[0]] || {}, { nombre: nom.slice(0, -1).join(", ") + " & " + nom[nom.length - 1], apodo: "¡Empate!" });
       }
     });
   }
@@ -154,7 +155,7 @@
           '<div style="font-size:26px;letter-spacing:.42em;text-transform:uppercase;color:' + ORO + ';animation:auld-up .7s both">' + esc(premio.nombre) + ' · desempate</div>' +
           '<div class="h" style="font-size:120px;line-height:1;animation:auld-pop .9s .1s both">¡Otra vez empate!</div>' +
           '<div style="display:flex;gap:40px">' + g.map(function (id, k) { return '<div style="display:flex;flex-direction:column;align-items:center;gap:16px;animation:auld-up .7s ' + (0.3 + k * .12) + 's both">' + fotoBox(id, 240) + '<div class="h" style="font-size:52px">' + esc(M(id).nombre) + '</div></div>'; }).join("") + '</div>' +
-          '<div style="font-size:30px;color:' + GRIS + ';animation:auld-up .8s .6s both">Comparten el premio.</div>' +
+          '<div style="font-size:30px;color:' + GRIS + ';animation:auld-up .8s .6s both">Comparten el premio.' + ((res.perdedores || []).length ? ' ' + esc((res.perdedores || []).map(function (id) { return M(id).nombre; }).join(" y ")) + ' queda' + ((res.perdedores || []).length > 1 ? 'n' : '') + ' en segundo puesto.' : '') + '</div>' +
         '</div>' +
         '<div class="ft">Aullame Awards 2026</div><div class="ay" style="animation:auld-lat 1.6s infinite">→ continuar</div>';
       confeti();
