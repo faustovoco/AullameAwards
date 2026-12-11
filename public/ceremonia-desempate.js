@@ -40,6 +40,7 @@
     "#aul-des .pt.on{background:" + ORO + ";box-shadow:0 0 14px " + ORO + "}" +
     "@keyframes auld-up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}" +
     "@keyframes auld-pop{0%{opacity:0;transform:scale(.6)}60%{opacity:1;transform:scale(1.05)}100%{opacity:1;transform:scale(1)}}" +
+    "@keyframes auld-num{0%{opacity:0;transform:scale(1.8)}25%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.85)}}" +
     "@keyframes auld-lat{0%,100%{opacity:.5}50%{opacity:1}}" +
     "@keyframes auld-caer{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(1250px) rotate(var(--rx))}}";
   document.head.appendChild(css);
@@ -134,7 +135,7 @@
   }
 
   function revelar(res) {
-    fase = "revelado";
+    fase = "revelado"; premio.__desRevelado = true;
     var g = res.ganadores || [];
     if (g.length === 1) {
       var w = g[0], m = M(w);
@@ -163,13 +164,47 @@
     aplicar(res);
   }
 
+  var resultado = null;
   function cerrarVotacion() {
     if (fase !== "votando") return;
     fase = "cerrando"; clearInterval(poll); poll = 0; clearTimeout(cierreT);
-    pintarEspera("Contando votos…");
+    pintarEspera("Cerrando la votación…");
     api("POST", "/api/admin/desempate/cerrar").then(function (j) {
-      setTimeout(function () { if (fase === "cerrando") revelar(j.resultado || { ganadores: ids(premio) }); }, 1400);
-    }).catch(function (e) { fase = "votando"; pintarEspera("No se pudo cerrar: " + e.message + " (H para reintentar)"); });
+      if (fase !== "cerrando") return;
+      listo(j.resultado || { ganadores: ids(premio), perdedores: [] });
+    }).catch(function (e) { fase = "votando"; pintarEspera("No se pudo cerrar: " + e.message + " · H para reintentar"); });
+  }
+  // votos cerrados: espera a que el host haga clic / → para la cuenta regresiva
+  function listo(res) {
+    resultado = res; fase = "listo";
+    var box = st && st.querySelector("[data-cont]");
+    if (box) box.innerHTML = '<div class="h" style="font-size:64px;line-height:1">¡Votaron' + (res.votaron < info.total ? ' ' + res.votaron : ' todos') + '!</div>' +
+      '<div style="font-size:22px;letter-spacing:.3em;text-transform:uppercase;color:' + ORO + ';animation:auld-lat 1.4s infinite">→ ver quién gana</div>';
+    var ay = st && st.querySelector(".ay"); if (ay) ay.textContent = "→ / clic: resultado · Esc cancelar";
+  }
+  function golpe(f) {
+    try {
+      var c = window.__auldCtx = window.__auldCtx || new (window.AudioContext || window.webkitAudioContext)(); if (c.state === "suspended") c.resume();
+      var o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+      o.type = "sine"; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.45, t + 0.35);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.55);
+    } catch (e) {}
+  }
+  function cuenta() {
+    if (fase !== "listo") return;
+    fase = "cuenta";
+    st.innerHTML = '<div class="marco"></div><div data-num style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"></div>' +
+      '<div style="position:absolute;left:0;right:0;top:200px;text-align:center;font-size:26px;letter-spacing:.42em;text-transform:uppercase;color:' + ORO + '">' + esc(premio.nombre) + ' · desempate</div>' +
+      '<div class="ft">Aullame Awards 2026</div>';
+    var box = st.querySelector("[data-num]"), n = 3;
+    (function paso() {
+      if (fase !== "cuenta") return;
+      if (n === 0) { revelar(resultado); return; }
+      box.innerHTML = '<div class="h" style="font-size:420px;line-height:1;color:' + ORO + ';text-shadow:0 0 80px rgba(233,200,116,.35);animation:auld-num 1s cubic-bezier(.2,.9,.3,1) both">' + n + '</div>';
+      golpe(n === 1 ? 110 : 150);
+      n--; setTimeout(paso, 1000);
+    })();
   }
 
   function abrir(p) {
@@ -177,15 +212,22 @@
     if (c.length < 2) return;
     premio = p; fase = "abriendo"; info = { votaron: 0, total: 0 };
     abrirOverlay(); pintarVotacion(); pintarEspera("Abriendo la votación…");
-    api("POST", "/api/admin/desempate/abrir", { premio: p.nombre, candidatos: c }).then(function (j) {
+    api("POST", "/api/admin/desempate/abrir", { premio: p.nombre, candidatos: c, nuevaRonda: !!p.__desRevelado }).then(function (j) {
       if (fase !== "abriendo") return;
-      fase = "votando"; info.total = j.total || 0; pintarContador();
+      info.total = j.total || 0; info.votaron = j.votaron || 0;
+      if (j.cerrado) { fase = "votando"; listo(j.resultado); return; } // ya se había votado: directo al resultado
+      fase = "votando"; pintarContador();
+      var fallas = 0;
       poll = setInterval(function () {
         api("GET", "/api/admin/desempate").then(function (d) {
           if (fase !== "votando") return;
+          fallas = 0;
           info.votaron = d.votaron || 0; info.total = d.total || info.total; pintarContador();
           if (info.total && info.votaron >= info.total && !cierreT) cierreT = setTimeout(cerrarVotacion, 1500);
-        }).catch(function () {});
+        }).catch(function () {
+          // sin conexión: los votos quedan guardados en el servidor; se sigue intentando
+          if (fase === "votando" && ++fallas >= 3) pintarEspera("Sin conexión… reintentando (los votos no se pierden)");
+        });
       }, 1000);
     }).catch(function (e) { fase = "error"; pintarEspera("No se pudo abrir: " + e.message + " · Esc para volver"); });
   }
@@ -200,6 +242,7 @@
     if (root) {
       if (fase === "revelado" && (k === "ArrowRight" || k === " " || k === "Enter")) { cerrarOverlay(); return; } // deja pasar → a la presentación
       e.preventDefault(); e.stopImmediatePropagation();
+      if (fase === "listo" && (k === "ArrowRight" || k === " " || k === "Enter")) { cuenta(); return; }
       if (k === "Escape") { if (fase === "revelado") cerrarOverlay(); else cancelar(); }
       else if (k === "h" || k === "H") { if (fase === "votando") cerrarVotacion(); }
       return;
@@ -213,7 +256,13 @@
       abrir(a.premio);
     }
   }, true);
-  ["click", "mousedown", "pointerdown", "wheel"].forEach(function (t) { addEventListener(t, function (e) { if (root) { e.stopPropagation(); } }, true); });
+  ["click", "mousedown", "pointerdown", "wheel"].forEach(function (t) { addEventListener(t, function (e) {
+    if (!root) return;
+    e.stopPropagation(); e.preventDefault();
+    if (t !== "click") return;
+    if (fase === "listo") cuenta();
+    else if (fase === "revelado") { cerrarOverlay(); window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" })); }
+  }, true); });
 
   window.__aullameDesempate = { abierto: function () { return !!root; }, fase: function () { return fase; } };
 })();
