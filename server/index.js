@@ -657,7 +657,8 @@ app.post("/api/admin/desempate/abrir", requireAdmin, (req, res) => {
   const ids = new Set(members.map((m) => m.id));
   const candidatos = [...new Set(((req.body && req.body.candidatos) || []).filter((id) => ids.has(id)))];
   if (candidatos.length < 2) return res.status(400).json({ error: "Hacen falta al menos 2 empatados" });
-  const elegibles = (votes.voters || []).filter((v) => !candidatos.includes(v.memberId)).map((v) => v.id);
+  // quién es cada votante: por el integrante guardado o, si no lo tiene (votantes viejos), por el nombre
+  const elegibles = (votes.voters || []).filter((v) => { const m = miembroDeVotante(v, members); return !(m && candidatos.includes(m.id)); }).map((v) => v.id);
   const prev = votes.desempate;
   // si la presentación se recargó (o se volvió a apretar H) con el mismo desempate, se RETOMA:
   // no se pierden los votos que ya entraron. Para empezar de cero: Esc (cancela) y H.
