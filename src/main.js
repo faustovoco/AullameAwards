@@ -32,14 +32,46 @@ const pad = (n) => String(n).padStart(2, "0");
 
 function showReady() {
   grid.hidden = true; ready.hidden = false;
-  document.getElementById("countdown-label").hidden = true;
+  const lab = document.getElementById("countdown-label");
+  lab.hidden = true; lab.classList.remove("countdown__esperando");
+}
+// llegó la hora pero el host todavía no habilitó la premiación
+function showCuenta() {
+  grid.hidden = false; ready.hidden = true;
+  const lab = document.getElementById("countdown-label");
+  if (lab.dataset.orig) lab.textContent = lab.dataset.orig;
+  lab.hidden = false; lab.classList.remove("countdown__esperando");
+}
+function showEsperando() {
+  grid.hidden = true; ready.hidden = true;
+  const lab = document.getElementById("countdown-label");
+  if (!lab.dataset.orig) lab.dataset.orig = lab.textContent;
+  lab.hidden = false; lab.textContent = "Esperando que se habilite la premiación…";
+  lab.classList.add("countdown__esperando");
+}
+// el botón ▶ aparece cuando el host habilita la premiación (o en modo prueba);
+// si llega la hora y no está habilitada, queda "esperando" y se consulta solo
+let llego = false, habilitada = false, enPrueba = false, decidido = "";
+function decidirCeremonia() {
+  const modo = habilitada || enPrueba ? "listo" : llego ? "esperando" : "cuenta";
+  if (modo === decidido) return;
+  decidido = modo;
+  if (modo === "listo") showReady(); else if (modo === "esperando") showEsperando(); else showCuenta();
+}
+async function consultarEstado() {
+  try {
+    const est = await (await fetch("/api/ceremonia/estado", { cache: "no-store" })).json();
+    habilitada = !!est.habilitada; enPrueba = !!est.demo;
+    document.getElementById("demo-note").hidden = !(est.demo && !est.habilitada);
+    decidirCeremonia();
+  } catch {}
 }
 
 function startCountdown(targetDate) {
   const target = new Date(targetDate).getTime();
   (function tick() {
     const diff = target - Date.now();
-    if (diff <= 0) { showReady(); return; }
+    if (diff <= 0) { llego = true; decidirCeremonia(); return; }
     const d = Math.floor(diff / 86400000);
     const h = Math.floor((diff % 86400000) / 3600000);
     const m = Math.floor((diff % 3600000) / 60000);
@@ -88,13 +120,9 @@ document.getElementById("vote-btn").onclick = () => {
 
   // modo prueba (se activa en el panel → Resultados): botón ▶ disponible ya,
   // con resultados simulados
-  try {
-    const est = await (await fetch("/api/ceremonia/estado", { cache: "no-store" })).json();
-    if (est.demo) {
-      showReady();
-      document.getElementById("demo-note").hidden = false;
-    }
-  } catch {}
+  await consultarEstado();
+  // se consulta seguido: cuando el host habilita (o deshabilita) la premiación, el sitio cambia solo
+  setInterval(consultarEstado, 8000);
 
   // footer: edición + fecha en curso (lo que se configura desde admin), acorde al hero
   const [fDia, fMes, fAnio] = fechaTexto(ed.ceremonyDate).split(" ");

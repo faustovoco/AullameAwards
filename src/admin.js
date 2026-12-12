@@ -567,7 +567,31 @@ async function tabResultados(main) {
   const demo = await (await api("/api/admin/demo")).json();
   const locked = state.voteState.locked;
   const datos = (currentEdition(state.content)?.categorias || []).filter((c) => c.dato);
+  const vAbierta = !!state.voteState.votacionAbierta;
   main.innerHTML = `
+    <section class="adm-sec">
+      <h2>🎛️ Votación y premiación</h2>
+      <div class="adm-lock ${vAbierta ? "unlocked" : "locked"}">
+        <div>
+          <b>${vAbierta ? "🗳️ Votación ABIERTA" : "🔒 Votación cerrada"}</b>
+          <p class="adm-muted">${!locked
+            ? "La premiación está habilitada, así que ya no se puede votar. Para reabrir la votación, primero deshabilitá la premiación."
+            : vAbierta
+              ? "Todos pueden entrar con su link: votar, cambiar su voto y agregar o editar comentarios (también los que ya habían enviado)."
+              : "Nadie puede votar ni comentar. Lo que ya votaron queda guardado."}</p>
+        </div>
+        <button class="adm-save" id="togglevot" ${!locked ? "disabled" : ""}>${vAbierta ? "Cerrar votación" : "Abrir votación"}</button>
+      </div>
+      <div class="adm-lock ${locked ? "locked" : "unlocked"}" style="margin-top: 14px;">
+        <div>
+          <b>${locked ? "⏳ Premiación deshabilitada" : "🏆 Premiación HABILITADA"}</b>
+          <p class="adm-muted">${locked
+            ? "En el sitio corre la cuenta regresiva y, al llegar la hora, dice \"Esperando que se habilite la premiación…\". Habilitala cuando arranque la gala."
+            : "En el sitio ya está el botón ▶ Comenzar la ceremonia con los GANADORES REALES (y la votación quedó cerrada). ¡Cuidado!"}</p>
+        </div>
+        <button class="adm-save" id="togglelock">${locked ? "Habilitar premiación" : "Deshabilitar"}</button>
+      </div>
+    </section>
     <section class="adm-sec">
       <h2>🧪 Modo prueba de la ceremonia</h2>
       <div class="adm-lock ${demo.demo ? "unlocked" : "locked"}">
@@ -601,18 +625,6 @@ async function tabResultados(main) {
           </label>
         </div>`).join("") || `<p class="adm-muted">No hay premios marcados como "Dato".</p>`}
       ${datos.length ? `<button class="adm-save" id="save-datos">💾 Guardar podios y estadísticas</button>` : ""}
-    </section>
-    <section class="adm-sec">
-      <h2>Estado de la ceremonia</h2>
-      <div class="adm-lock ${locked ? "locked" : "unlocked"}">
-        <div>
-          <b>${locked ? "🔒 Resultados bloqueados" : "🔓 Resultados desbloqueados"}</b>
-          <p class="adm-muted">${locked
-            ? "La ceremonia del sitio mostrará datos de EJEMPLO. Desbloqueá recién la noche del evento."
-            : "La ceremonia del sitio ya muestra los GANADORES REALES. ¡Cuidado!"}</p>
-        </div>
-        <button class="adm-save" id="togglelock">${locked ? "Desbloquear (revelar)" : "Volver a bloquear"}</button>
-      </div>
     </section>
     <section class="adm-sec">
       <h2>🔒 Resultados secretos</h2>
@@ -652,8 +664,14 @@ async function tabResultados(main) {
   if (doff) doff.onclick = () => setDemo({ on: false }, "Modo prueba apagado");
 
   document.getElementById("togglelock").onclick = async () => {
-    if (locked && !confirm("¿Seguro? Esto revela los ganadores reales en la ceremonia del sitio.")) return;
-    await api("/api/admin/lock", { method: "POST", body: JSON.stringify({ locked: !locked }) });
+    if (locked && !confirm("¿Habilitar la premiación?\n\nEn el sitio aparece el botón ▶ con los GANADORES REALES y se cierra la votación.")) return;
+    const r = await api("/api/admin/lock", { method: "POST", body: JSON.stringify({ locked: !locked }) });
+    toast(r.ok ? (locked ? "🏆 Premiación habilitada" : "Premiación deshabilitada") : "❌ Error");
+    renderApp();
+  };
+  document.getElementById("togglevot").onclick = async () => {
+    const r = await api("/api/admin/votacion", { method: "POST", body: JSON.stringify({ abierta: !vAbierta }) });
+    toast(r.ok ? (vAbierta ? "🔒 Votación cerrada" : "🗳️ Votación abierta") : "❌ Error");
     renderApp();
   };
 }

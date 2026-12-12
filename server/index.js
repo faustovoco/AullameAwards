@@ -336,7 +336,10 @@ function cierreVotacion(ed) {
   return Date.parse(`${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T00:00:00-03:00`);
 }
 function votacionCerrada(votes, ed) {
-  if (votes.locked === false) return true;
+  if (votes.locked === false) return true; // premiación habilitada: ya no se vota
+  // el host la abre o la cierra a mano desde el panel (pisa la fecha de cierre)
+  if (votes.votacion === "abierta") return false;
+  if (votes.votacion === "cerrada") return true;
   const t = cierreVotacion(ed);
   return t != null && Date.now() >= t;
 }
@@ -380,7 +383,7 @@ app.get("/api/ballot/:token", (req, res) => {
     misVotos: votes.ballots[voter.token] || (votes.borradores || {})[voter.token] || {},
     misComentarios: (votes.comentarios || {})[voter.token] || {},
     cerrada: votacionCerrada(votes, ed),
-    cierre: cierreVotacion(ed),
+    cierre: votes.votacion === "abierta" ? null : cierreVotacion(ed),
     ceremonia: ed.ceremonyDate || "",
     categories: orden.map((c) => {
       // no hay ternados: se vota entre todos los integrantes
@@ -457,8 +460,11 @@ app.post("/api/ballot/:token/comentar", (req, res) => {
 // ---------- ADMIN: votantes, lock, resultados ----------
 app.get("/api/admin/state", requireAdmin, (req, res) => {
   const votes = readJSON(VOTES_FILE, {});
+  const ed = currentEdition(readContent()) || {};
   res.json({
     locked: votes.locked,
+    votacionAbierta: !votacionCerrada(votes, ed),
+    votacionManual: votes.votacion || null,
     totalVoters: (votes.voters || []).length,
     totalVoted: Object.keys(votes.ballots || {}).length,
     voters: (votes.voters || []).map((v) => ({
@@ -494,6 +500,14 @@ app.post("/api/admin/reset-votos", requireAdmin, (req, res) => {
 });
 
 // bloquear/desbloquear resultados (desbloquear = habilita la ceremonia real)
+// abrir / cerrar la votación a mano (body: { abierta: true|false })
+app.post("/api/admin/votacion", requireAdmin, (req, res) => {
+  const votes = readJSON(VOTES_FILE, {});
+  votes.votacion = req.body && req.body.abierta ? "abierta" : "cerrada";
+  writeJSON(VOTES_FILE, votes);
+  res.json({ ok: true, votacion: votes.votacion, abierta: !votacionCerrada(votes, currentEdition(readContent()) || {}) });
+});
+
 app.post("/api/admin/lock", requireAdmin, (req, res) => {
   const votes = readJSON(VOTES_FILE, {});
   votes.locked = !!(req.body && req.body.locked);
@@ -760,7 +774,7 @@ function demoBallots() {
 // estado público: el sitio lo consulta para mostrar el botón en modo prueba
 app.get("/api/ceremonia/estado", (req, res) => {
   const votes = readJSON(VOTES_FILE, {});
-  res.json({ demo: !!(votes.demo && votes.demo.on) });
+  res.json({ demo: !!(votes.demo && votes.demo.on), habilitada: votes.locked === false });
 });
 app.get("/api/admin/demo", requireAdmin, (req, res) => {
   const votes = readJSON(VOTES_FILE, {});

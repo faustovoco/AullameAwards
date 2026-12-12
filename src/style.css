@@ -768,3 +768,7 @@ button.vote-back { cursor: pointer; font: inherit; background: transparent; marg
 .vote-com__input:focus { outline: none; border-color: var(--gold-hi); }
 .vote-com__pie { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 11px; color: var(--muted); }
 .vote-com__pie .vote-saved { margin-left: 0; }
+
+/* llegó la hora y el host todavía no habilitó la premiación */
+.countdown__label.countdown__esperando { font-size: clamp(1.1rem, 3vw, 1.6rem); letter-spacing: .12em; animation: cd-esperando 2.4s ease-in-out infinite; }
+@keyframes cd-esperando { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
